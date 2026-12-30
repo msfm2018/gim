@@ -7,6 +7,7 @@
 #include <dwmapi.h>
 #include <flutter/method_channel.h>
 #include <flutter/standard_method_codec.h>
+#include <flutter/event_stream_handler_functions.h>
 
 #ifndef DWMWA_BORDER_COLOR
 #define DWMWA_BORDER_COLOR 34
@@ -77,7 +78,7 @@ bool FlutterWindow::OnCreate() {
         }
       });
 
-  const flutter::EventChannel<flutter::EncodableValue> system_color_channel(
+  flutter::EventChannel<flutter::EncodableValue> system_color_channel(
       flutter_controller_->engine()->messenger(), "gim/system_color",
       &flutter::StandardMethodCodec::GetInstance());
   system_color_channel.SetStreamHandler(
