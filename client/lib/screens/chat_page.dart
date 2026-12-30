@@ -443,7 +443,13 @@ class _ChatPageState extends State<ChatPage> {
                 _mobileConversationOpen.value
                     ? _mobileChatTitle()
                     : const ['消息', '通讯录', '发现', '我'][_mobileTab.value],
-                style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600),
+                style: _mobileConversationOpen.value
+                    ? const TextStyle(
+                        color: Color(0xFF202124),
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      )
+                    : const TextStyle(fontSize: 19, fontWeight: FontWeight.w600),
               ),
               leading: _mobileConversationOpen.value
                   ? IconButton(
