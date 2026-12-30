@@ -25,7 +25,7 @@ class _LoginPageState extends State<LoginPage> {
   final _submitting = false.rx;
   final _keepLoggedIn = false.rx;
   Window? _window;
-  bool _maximized = false;
+  final _maximized = false.rx;
 
   bool get _isDesktop => !kIsWeb &&
       (defaultTargetPlatform == TargetPlatform.windows ||
@@ -44,7 +44,7 @@ class _LoginPageState extends State<LoginPage> {
     }
     if (_isDesktop) {
       _window = WindowManager.instance.getCurrent();
-      _maximized = _window?.isMaximized ?? false;
+      _maximized.value = _window?.isMaximized ?? false;
     }
   }
 
@@ -63,6 +63,7 @@ class _LoginPageState extends State<LoginPage> {
     registerMode.dispose();
     _submitting.dispose();
     _keepLoggedIn.dispose();
+    _maximized.dispose();
     super.dispose();
   }
 
@@ -219,7 +220,7 @@ class _LoginPageState extends State<LoginPage> {
   Widget _desktopTitleBar() {
     final window = _window;
     if (window == null) return const SizedBox(height: 12);
-    return Container(
+    return Obx(() => Container(
       height: 42,
       color: Theme.of(context).colorScheme.surface,
       child: Row(children: [
@@ -244,16 +245,16 @@ class _LoginPageState extends State<LoginPage> {
           icon: const Icon(Icons.minimize_rounded, size: 18),
         ),
         IconButton(
-          tooltip: _maximized ? '还原' : '最大化',
+          tooltip: _maximized.value ? '还原' : '最大化',
           onPressed: () {
-            if (_maximized) {
+            if (_maximized.value) {
               window.unmaximize();
             } else {
               window.maximize();
             }
-            setState(() => _maximized = window.isMaximized);
+            _maximized.value = window.isMaximized;
           },
-          icon: Icon(_maximized ? Icons.filter_none_rounded : Icons.crop_square_rounded, size: 18),
+          icon: Icon(_maximized.value ? Icons.filter_none_rounded : Icons.crop_square_rounded, size: 18),
         ),
         IconButton(
           tooltip: '关闭',
@@ -262,7 +263,7 @@ class _LoginPageState extends State<LoginPage> {
         ),
         const SizedBox(width: 6),
       ]),
-    );
+    ));
   }
 
   @override
