@@ -22,8 +22,8 @@ class _LoginPageState extends State<LoginPage> {
   final passwordController = TextEditingController();
   final nicknameController = TextEditingController();
   final registerMode = false.rx;
-  bool _submitting = false;
-  bool _keepLoggedIn = false;
+  final _submitting = false.rx;
+  final _keepLoggedIn = false.rx;
   Window? _window;
   bool _maximized = false;
 
@@ -61,11 +61,13 @@ class _LoginPageState extends State<LoginPage> {
     passwordController.dispose();
     nicknameController.dispose();
     registerMode.dispose();
+    _submitting.dispose();
+    _keepLoggedIn.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
-    if (_submitting) return;
+    if (_submitting.value) return;
     final name = usernameController.text.trim();
     final password = passwordController.text;
     if (!RegExp(r'^[A-Za-z0-9_]{3,20}$').hasMatch(name)) {
@@ -81,7 +83,7 @@ class _LoginPageState extends State<LoginPage> {
       return;
     }
 
-    setState(() => _submitting = true);
+    _submitting.value = true;
     try {
       if (registerMode.value) {
         final nickname = nicknameController.text.trim();
@@ -89,7 +91,7 @@ class _LoginPageState extends State<LoginPage> {
           name,
           password,
           nickname.isEmpty ? name : nickname,
-          keepLoggedIn: _keepLoggedIn,
+          keepLoggedIn: _keepLoggedIn.value,
         );
       } else {
         await chat.login(name, password, keepLoggedIn: _keepLoggedIn);
@@ -99,7 +101,7 @@ class _LoginPageState extends State<LoginPage> {
         await rxr.off<void>(AppRoutePaths.home);
       }
     } finally {
-      if (mounted) setState(() => _submitting = false);
+      if (mounted) _submitting.value = false;
     }
   }
 
@@ -132,7 +134,7 @@ class _LoginPageState extends State<LoginPage> {
                   const SizedBox(height: 28),
                   TextField(
                     controller: usernameController,
-                    enabled: !_submitting,
+                    enabled: !_submitting.value,
                     textInputAction: TextInputAction.next,
                     decoration: const InputDecoration(
                       labelText: '用户名',
@@ -167,12 +169,10 @@ class _LoginPageState extends State<LoginPage> {
                       contentPadding: EdgeInsets.zero,
                       dense: true,
                       controlAffinity: ListTileControlAffinity.leading,
-                      value: _keepLoggedIn,
-                      onChanged: _submitting
+                      value: _keepLoggedIn.value,
+                      onChanged: _submitting.value
                           ? null
-                          : (value) => setState(
-                                () => _keepLoggedIn = value ?? false,
-                              ),
+                          : (value) => _keepLoggedIn.value = value ?? false,
                       title: const Text('保持登录', style: TextStyle(fontSize: 14)),
                       subtitle: const Text(
                         '下次打开应用时自动登录',
@@ -184,15 +184,15 @@ class _LoginPageState extends State<LoginPage> {
                   SizedBox(
                     height: 46,
                     child: FilledButton(
-                      onPressed: _submitting ? null : _submit,
-                      child: _submitting
+                      onPressed: _submitting.value ? null : _submit,
+                      child: _submitting.value
                           ? const SizedBox(width: 20, height: 20,
                               child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                           : Text(registerMode.value ? '注册并登录' : '登录'),
                     ),
                   ),
                   TextButton(
-                    onPressed: _submitting
+                    onPressed: _submitting.value
                         ? null
                         : () => registerMode.value = !registerMode.value,
                     child: Text(registerMode.value ? '已有账号？返回登录' : '没有账号？立即注册'),
