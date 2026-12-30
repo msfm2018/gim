@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2.0
+
+- Add mobile camera video capture with a 10-second maximum duration.
+- Keep camera capture limited to Android and iOS; desktop attachment workflows remain unchanged.
+
+
 ## 2.1.0
 
 - Improve Windows desktop window border and system accent-color synchronization.
