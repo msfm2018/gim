@@ -77,6 +77,33 @@ bool FlutterWindow::OnCreate() {
         }
       });
 
+  const flutter::EventChannel<flutter::EncodableValue> system_color_channel(
+      flutter_controller_->engine()->messenger(), "gim/system_color",
+      &flutter::StandardMethodCodec::GetInstance());
+  system_color_channel.SetStreamHandler(
+      std::make_unique<flutter::StreamHandlerFunctions<flutter::EncodableValue>>(
+          [this](const flutter::EncodableValue* arguments,
+                 std::unique_ptr<flutter::EventSink<flutter::EncodableValue>>&&
+                     events)
+              -> std::unique_ptr<
+                  flutter::StreamHandlerError<flutter::EncodableValue>> {
+            system_color_event_sink_ = std::move(events);
+            DWORD color = 0;
+            BOOL opaque_blend = FALSE;
+            if (system_color_event_sink_ &&
+                SUCCEEDED(DwmGetColorizationColor(&color, &opaque_blend))) {
+              system_color_event_sink_->Success(
+                  flutter::EncodableValue(static_cast<int64_t>(color)));
+            }
+            return nullptr;
+          },
+          [this](const flutter::EncodableValue* arguments)
+              -> std::unique_ptr<
+                  flutter::StreamHandlerError<flutter::EncodableValue>> {
+            system_color_event_sink_.reset();
+            return nullptr;
+          }));
+
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
     this->Show();
   });
@@ -109,6 +136,13 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     if (result) {
       return *result;
     }
+  }
+
+  if (message == WM_DWMCOLORIZATIONCOLORCHANGED &&
+      system_color_event_sink_) {
+    system_color_event_sink_->Success(
+        flutter::EncodableValue(static_cast<int64_t>(
+            static_cast<uint32_t>(wparam))));
   }
 
   switch (message) {
