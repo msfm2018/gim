@@ -2236,18 +2236,6 @@ Widget chatView() {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (!kIsWeb &&
-                (defaultTargetPlatform == TargetPlatform.android ||
-                    defaultTargetPlatform == TargetPlatform.iOS))
-              ListTile(
-                leading: const Icon(Icons.videocam_rounded),
-                title: const Text('拍摄10秒视频'),
-                subtitle: const Text('使用手机摄像头拍摄，最长10秒'),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  chat.sendVideoFromCamera();
-                },
-              ),
             ListTile(
               leading: const Icon(Icons.image_outlined),
               title: const Text('图片'),
@@ -2326,6 +2314,14 @@ Widget chatView() {
                   '发送附件',
                   _showAttachmentMenu,
                 ),
+                if (!kIsWeb &&
+                    (defaultTargetPlatform == TargetPlatform.android ||
+                        defaultTargetPlatform == TargetPlatform.iOS))
+                  _toolButton(
+                    Icons.videocam_rounded,
+                    '拍摄10秒视频',
+                    chat.sendVideoFromCamera,
+                  ),
                 const Spacer(),
                 Obx(
                   () => chat.uploading.value
