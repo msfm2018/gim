@@ -94,7 +94,7 @@ class _LoginPageState extends State<LoginPage> {
           keepLoggedIn: _keepLoggedIn.value,
         );
       } else {
-        await chat.login(name, password, keepLoggedIn: _keepLoggedIn);
+        await chat.login(name, password, keepLoggedIn: _keepLoggedIn.value);
       }
       if (chat.loggedIn.value && mounted) {
        // await rxr.to<void>(AppRoutePaths.home);
