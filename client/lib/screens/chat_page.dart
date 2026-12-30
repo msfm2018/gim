@@ -729,7 +729,13 @@ class _ChatPageState extends State<ChatPage> {
     _syncCallScreenAwake(state != 'idle');
     _syncCallBackgroundService(state, chat.callMedia.value == 'video');
     if (state == 'idle') {
-      _isCallMiniaturized.value = false;
+      if (_isCallMiniaturized.value) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _isCallMiniaturized.value) {
+            _isCallMiniaturized.value = false;
+          }
+        });
+      }
       _stopIOSCallPictureInPicture();
       return const SizedBox.shrink();
     }
