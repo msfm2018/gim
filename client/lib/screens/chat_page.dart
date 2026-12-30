@@ -2056,16 +2056,25 @@ Widget chatView() {
           final mine = item.isMine(chat.username.value);
 
           final isGroupChat = friendId == groupPeerId || friendId.startsWith('grp_');
+          // Windows desktop uses a stable, high-contrast WeChat-like bubble palette.
+          // Other platforms retain their existing theme-driven colors.
+          final windowsDesktop = DesktopWindowTheme.isWindowsDesktop;
+          final bubbleBackground = windowsDesktop
+              ? (mine ? const Color(0xFF95EC69) : const Color(0xFFF0F0F0))
+              : (mine
+                  ? const Color(0xFF07C160)
+                  : (dark ? const Color(0xFF2C2C2E) : Colors.white));
+          final bubbleForeground = windowsDesktop
+              ? const Color(0xFF1F2329)
+              : (mine
+                  ? const Color(0xFF102015)
+                  : Theme.of(context).colorScheme.onSurface);
           final bubble = Container(
             constraints: BoxConstraints(maxWidth: maxBubbleW),
             padding: EdgeInsets.all(_isWide ? 11 : 10),
             decoration: BoxDecoration(
-              color: mine
-                  ? const Color(0xFF07C160)
-                  : (dark
-                      ? const Color(0xFF2C2C2E)
-                      : Colors.white),
-              borderRadius: BorderRadius.circular(_isWide ? 4 : 6),
+              color: bubbleBackground,
+              borderRadius: BorderRadius.circular(_isWide ? 8 : 6),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -2073,7 +2082,11 @@ Widget chatView() {
                 if (_isWide) ...[
                   Text(
                     mine ? '我' : item.from,
-                    style: Theme.of(context).textTheme.labelSmall,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: windowsDesktop
+                          ? const Color(0xFF667085)
+                          : null,
+                    ),
                   ),
                   const SizedBox(height: 4),
                 ] else if (isGroupChat && !mine) ...[
@@ -2085,15 +2098,11 @@ Widget chatView() {
                 ],
                 DefaultTextStyle.merge(
                   style: TextStyle(
-                    color: mine
-                        ? const Color(0xFF102015)
-                        : Theme.of(context).colorScheme.onSurface,
+                    color: bubbleForeground,
                   ),
                   child: IconTheme.merge(
                     data: IconThemeData(
-                      color: mine
-                          ? const Color(0xFF102015)
-                          : Theme.of(context).colorScheme.onSurface,
+                      color: bubbleForeground,
                     ),
                     child: MessageContent(item: item, token: chat.token.value),
                   ),
