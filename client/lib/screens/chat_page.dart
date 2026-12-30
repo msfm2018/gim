@@ -1696,7 +1696,7 @@ class _ChatPageState extends State<ChatPage> {
         padding: const EdgeInsets.symmetric(horizontal: 24),
         decoration: BoxDecoration(
           color: DesktopWindowTheme.isWindowsDesktop
-              ? DesktopWindowTheme.conversationPanelColor
+              ? DesktopWindowTheme.conversationContentColor
               : theme.colorScheme.surface,
           border: Border(
             bottom: BorderSide(color: theme.dividerColor),
@@ -2220,12 +2220,16 @@ Widget chatView() {
     final theme = Theme.of(context);
     final isWide = _isWide;
 
-    return Rx(() => SafeArea(
+    return Rx(() => Container(
+      color: DesktopWindowTheme.isWindowsDesktop
+          ? DesktopWindowTheme.conversationContentColor
+          : Colors.transparent,
+      child: SafeArea(
       top: false,
       child: Container(
         decoration: BoxDecoration(
           color: DesktopWindowTheme.isWindowsDesktop
-              ? DesktopWindowTheme.conversationPanelColor
+              ? DesktopWindowTheme.conversationContentColor
               : theme.colorScheme.surface,
           border: Border(top: BorderSide(color: theme.dividerColor)), 
         ),
@@ -2245,6 +2249,10 @@ Widget chatView() {
                   maxLines: isWide ? 5 : 4,
                   decoration: InputDecoration(
                     hintText: isWide ? 'Enter 发送，Shift+Enter 换行' : '输入消息...',
+                    filled: DesktopWindowTheme.isWindowsDesktop,
+                    fillColor: DesktopWindowTheme.isWindowsDesktop
+                        ? DesktopWindowTheme.conversationContentColor
+                        : null,
                     border: InputBorder.none,
                     isDense: true,
                     contentPadding: EdgeInsets.symmetric(
@@ -2310,7 +2318,7 @@ Widget chatView() {
           ],
         ),
       ),
-    ));
+    )));
   }
 /// 按住录音，松开发送，上滑取消（接近微信质感）
 Widget voiceHoldButton() {
