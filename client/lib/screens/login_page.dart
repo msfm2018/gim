@@ -145,7 +145,7 @@ class _LoginPageState extends State<LoginPage> {
                     const SizedBox(height: 14),
                     TextField(
                       controller: nicknameController,
-                      enabled: !_submitting,
+                      enabled: !_submitting.value,
                       textInputAction: TextInputAction.next,
                       decoration: const InputDecoration(
                         labelText: '昵称（选填）',
@@ -156,7 +156,7 @@ class _LoginPageState extends State<LoginPage> {
                   const SizedBox(height: 14),
                   TextField(
                     controller: passwordController,
-                    enabled: !_submitting,
+                    enabled: !_submitting.value,
                     obscureText: true,
                     onSubmitted: (_) => _submit(),
                     decoration: const InputDecoration(
