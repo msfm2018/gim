@@ -3,10 +3,10 @@ import 'package:flutter/foundation.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:open_filex/open_filex.dart';
 import 'package:http/http.dart' as http;
 import 'package:rxflare/rxflare.dart';
 import 'package:media_kit/media_kit.dart';
@@ -21,6 +21,7 @@ import '../routes/app_route_paths.dart';
 import 'mobile_contact_profile_page.dart';
 import '../services/webrtc_call_service.dart';
 import '../widgets/desktop_window_shell.dart';
+import '../utils/file_download_helper.dart';
 
 class ChatPage extends StatefulWidget {
   const ChatPage({super.key});
@@ -2225,6 +2226,39 @@ Widget chatView() {
     );
   }
 
+  Future<void> _showAttachmentMenu() async {
+    final kind = await showModalBottomSheet<MsgKind>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.image_outlined),
+              title: const Text('图片'),
+              onTap: () => Navigator.pop(sheetContext, MsgKind.image),
+            ),
+            ListTile(
+              leading: const Icon(Icons.videocam_outlined),
+              title: const Text('视频'),
+              onTap: () => Navigator.pop(sheetContext, MsgKind.video),
+            ),
+            ListTile(
+              leading: const Icon(Icons.insert_drive_file_outlined),
+              title: const Text('文件'),
+              onTap: () => Navigator.pop(sheetContext, MsgKind.file),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (kind != null && mounted) {
+      await chat.sendMedia(kind);
+    }
+  }
+
   Widget messageInput() {
     final theme = Theme.of(context);
     final isWide = _isWide;
@@ -2274,19 +2308,9 @@ Widget chatView() {
             Row(
               children: [
                 _toolButton(
-                  Icons.image_outlined,
-                  '发送图片',
-                  () => chat.sendMedia(MsgKind.image),
-                ),
-                _toolButton(
-                  Icons.videocam_outlined,
-                  '发送视频',
-                  () => chat.sendMedia(MsgKind.video),
-                ),
-                _toolButton(
-                  Icons.folder_open_outlined,
-                  '发送文件',
-                  () => chat.sendMedia(MsgKind.file),
+                  Icons.attach_file_rounded,
+                  '发送附件',
+                  _showAttachmentMenu,
                 ),
                 const Spacer(),
                 Obx(
@@ -4175,7 +4199,7 @@ class _VideoPlayerDialogState extends State<VideoPlayerDialog> {
 }
 
 // ============================================================
-// 文件消息：点击用系统浏览器/默认程序下载
+// 文件消息：先尝试调用系统应用打开，失败后提供跨平台另存
 // ============================================================
 
 class FileBubble extends StatelessWidget {
@@ -4191,27 +4215,72 @@ class FileBubble extends StatelessWidget {
     required this.token,
   });
 
+  void _showMessage(BuildContext context, String message) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  Future<void> _downloadAndOpen(BuildContext context) async {
+    final client = http.Client();
+    try {
+      final request = http.Request('GET', Uri.parse(url))
+        ..headers['Authorization'] = 'Bearer $token';
+      final response = await client.send(request);
+      if (response.statusCode != 200) {
+        throw Exception('HTTP ${response.statusCode}');
+      }
+
+      // 浏览器没有本地文件路径可交给系统打开，直接走浏览器下载。
+      if (kIsWeb) {
+        final saved = await FilePicker.saveFileFromStream(
+          fileName: name,
+          data: response.stream.map((chunk) => Uint8List.fromList(chunk)),
+          dialogTitle: '保存附件',
+        );
+        if (saved != null) _showMessage(context, '文件已保存');
+        return;
+      }
+
+      // 原生端先流式写入应用临时目录，避免把整个大文件一次性读入内存。
+      final tempPath = await writeDownloadedFile(response.stream, name);
+      var opened = false;
+      try {
+        final result = await OpenFilex.open(tempPath);
+        opened = result.type == ResultType.done;
+      } catch (_) {
+        opened = false;
+      }
+
+      if (opened) {
+        _showMessage(context, '已调用系统应用打开文件');
+        return;
+      }
+
+      // 没有可用的默认应用时，调用系统另存为界面。
+      final saved = await FilePicker.saveFileFromStream(
+        fileName: name,
+        data: readDownloadedFile(tempPath),
+        dialogTitle: '另存文件',
+      );
+      if (saved != null) {
+        _showMessage(context, '文件已另存');
+      } else {
+        _showMessage(context, '没有可打开此文件的应用，可再次点击尝试另存');
+      }
+    } catch (error) {
+      debugPrint('文件下载或打开失败：$error');
+      _showMessage(context, '文件处理失败：$error');
+    } finally {
+      client.close();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      onTap: () async {
-        try {
-          final response = await http.get(
-            Uri.parse(url),
-            headers: {'Authorization': 'Bearer $token'},
-          );
-          if (response.statusCode != 200) {
-            debugPrint('文件下载失败：HTTP ${response.statusCode}');
-            return;
-          }
-          final location = await getSaveLocation(suggestedName: name);
-          if (location == null) return;
-          final output = XFile.fromData(response.bodyBytes, name: name);
-          await output.saveTo(location.path);
-        } catch (e) {
-          debugPrint('文件下载失败：$e');
-        }
-      },
+      onTap: () => _downloadAndOpen(context),
       child: SizedBox(
         width: 240,
         child: Row(
@@ -4225,7 +4294,7 @@ class FileBubble extends StatelessWidget {
                   Text(name, maxLines: 2, overflow: TextOverflow.ellipsis),
                   const SizedBox(height: 2),
                   Text(
-                    size > 0 ? '${fmtSize(size)} · 点击下载' : '点击下载',
+                    size > 0 ? '${fmtSize(size)} · 点击打开' : '点击打开',
                     style: Theme.of(context).textTheme.labelSmall,
                   ),
                 ],
