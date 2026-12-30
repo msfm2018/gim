@@ -40,10 +40,10 @@ class _ChatPageState extends State<ChatPage> {
   final _conversationScrollController = ScrollController();
   final _contactsScrollController = ScrollController();
   final _contactProfileScrollController = ScrollController();
-  final _contactProfileScrollbarHovered.value = false.rx;
-  final _messageScrollbarHovered.value = false.rx;
-  final _conversationScrollbarHovered.value = false.rx;
-  final _contactsScrollbarHovered.value = false.rx;
+  final _contactProfileScrollbarHovered = false.rx;
+  final _messageScrollbarHovered = false.rx;
+  final _conversationScrollbarHovered = false.rx;
+  final _contactsScrollbarHovered = false.rx;
   final _desktopGroupInfoOpen = false.rx;
   final _desktopGroupMembersExpanded = false.rx;
   bool _callWakelockEnabled = false;
