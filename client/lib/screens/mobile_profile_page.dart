@@ -48,12 +48,15 @@ class _MobileProfilePageState extends State<MobileProfilePage> {
   void _syncProfile(Map<String, dynamic> p) {
     if (_profileLoaded || p['user_id'] == null) return;
     _profileLoaded = true;
-    _nickname.text = p['nickname']?.toString() ?? _nickname.text;
-    _region.text = p['region']?.toString() ?? '';
-    _phone.text = p['phone']?.toString() ?? '';
-    _signature.text = p['signature']?.toString() ?? '';
-    _gender.value = p['gender']?.toString().isNotEmpty == true ? p['gender'].toString() : '未设置';
-    _avatarUrl.value = p['avatar_url']?.toString() ?? '';
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _nickname.text = p['nickname']?.toString() ?? _nickname.text;
+      _region.text = p['region']?.toString() ?? '';
+      _phone.text = p['phone']?.toString() ?? '';
+      _signature.text = p['signature']?.toString() ?? '';
+      _gender.value = p['gender']?.toString().isNotEmpty == true ? p['gender'].toString() : '未设置';
+      _avatarUrl.value = p['avatar_url']?.toString() ?? '';
+    });
   }
 
   Future<void> _chooseAvatar() async {
