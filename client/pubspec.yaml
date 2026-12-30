@@ -2,7 +2,7 @@ name: groupim_client
 description: "Flutter client for the groupIm LAN instant messaging application."
 publish_to: 'none'
 
-version: 2.0.0+1
+version: 2.1.0+1
 
 environment:
   sdk: ^3.14.0
