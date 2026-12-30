@@ -2124,7 +2124,7 @@ class _ChatPageState extends State<ChatPage> {
           color: DesktopWindowTheme.isWindowsDesktop
               ? DesktopWindowTheme.conversationContentColor
               : theme.colorScheme.surface,
-          border: Border(bottom: BorderSide(color: theme.dividerColor)),
+          // border: Border(bottom: BorderSide(color: theme.dividerColor)),
         ),
         child: Row(
           children: [
@@ -2239,11 +2239,11 @@ class _ChatPageState extends State<ChatPage> {
                         color: DesktopWindowTheme.isWindowsDesktop
                             ? DesktopWindowTheme.conversationPanelColor
                             : Theme.of(context).colorScheme.surface,
-                        border: Border(
-                          right: BorderSide(
-                            color: Theme.of(context).dividerColor,
-                          ),
-                        ),
+                        // border: Border(
+                        //   right: BorderSide(
+                        //     color: Theme.of(context).dividerColor,
+                        //   ),
+                        // ),
                       ),
                       child: _desktopTab.value == 0
                           ? friendPanel()
@@ -2741,7 +2741,7 @@ class _ChatPageState extends State<ChatPage> {
               color: DesktopWindowTheme.isWindowsDesktop
                   ? DesktopWindowTheme.conversationContentColor
                   : theme.colorScheme.surface,
-              border: Border(top: BorderSide(color: theme.dividerColor)),
+              // border: Border(top: BorderSide(color: theme.dividerColor)),
             ),
             padding: EdgeInsets.fromLTRB(
               isWide ? 18 : 8,
