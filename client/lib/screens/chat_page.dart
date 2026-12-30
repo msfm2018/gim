@@ -3987,40 +3987,51 @@ class ImageBubble extends StatelessWidget {
 
     return GestureDetector(
       onTap: () {
-        LayerX.custom<void>(
-      Builder(builder: (dialogContext) => ColoredBox(
-      color: Colors.black,
-      child: Stack(
-              children: [
-                Positioned.fill(
-                  child: InteractiveViewer(
-                    minScale: 0.5,
-                    maxScale: 5,
-                    child: Center(
-                      child: Image.network(
-                        url,
-                        headers: {'Authorization': 'Bearer $token'},
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, _, _) => _error(),
+        showGeneralDialog<void>(
+          context: context,
+          barrierDismissible: true,
+          barrierLabel: '关闭图片预览',
+          barrierColor: Colors.black,
+          pageBuilder: (dialogContext, animation, secondaryAnimation) {
+            return ColoredBox(
+              color: Colors.black,
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: InteractiveViewer(
+                      minScale: 0.5,
+                      maxScale: 5,
+                      child: Center(
+                        child: Image.network(
+                          url,
+                          headers: {'Authorization': 'Bearer $token'},
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, _, _) => _error(),
+                        ),
                       ),
                     ),
                   ),
-                ),
-                Positioned(
-                  top: 8,
-                  right: 8,
-                  child: SafeArea(
-                    child: IconButton(
-                      color: Colors.white,
-                      icon: const Icon(Icons.close),
-                      onPressed: () => LayerX.dismiss<void>(dialogContext),
+                  Positioned(
+                    top: 8,
+                    right: 8,
+                    child: SafeArea(
+                      child: IconButton(
+                        color: Colors.white,
+                        icon: const Icon(Icons.close),
+                        onPressed: () {
+                          Navigator.of(
+                            dialogContext,
+                            rootNavigator: true,
+                          ).pop();
+                        },
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
-          ),
-        ));
+                ],
+              ),
+            );
+          },
+        );
       },
       child: ClipRRect(
         borderRadius: BorderRadius.circular(8),
