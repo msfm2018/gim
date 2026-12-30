@@ -2079,6 +2079,31 @@ class ChatController {
     }
   }
 
+  /// 使用手机摄像头拍摄最长 10 秒的视频，并复用现有上传/消息协议。
+  Future<void> sendVideoFromCamera() async {
+    if (uploading.value || recording.value) return;
+    if (!_canSend()) return;
+    if (kIsWeb ||
+        (defaultTargetPlatform != TargetPlatform.android &&
+            defaultTargetPlatform != TargetPlatform.iOS)) {
+      status.value = '拍摄功能仅支持 Android 和 iOS';
+      return;
+    }
+
+    try {
+      final picker = ImagePicker();
+      final video = await picker.pickVideo(
+        source: ImageSource.camera,
+        preferredCameraDevice: CameraDevice.rear,
+        maxDuration: const Duration(seconds: 10),
+      );
+      if (video == null) return;
+      await _uploadAndSend(name: video.name, path: video.path);
+    } catch (e) {
+      status.value = '拍摄失败：$e';
+    }
+  }
+
   /// 上传文件并根据服务端返回的类型发送对应消息
   Future<void> _uploadAndSend({
     required String name,
