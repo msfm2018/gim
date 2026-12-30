@@ -10,6 +10,7 @@ import 'package:rxflare/rxflare.dart';
 import '../screens/chat_page.dart';
 
 const MethodChannel _windowFrameChannel = MethodChannel('gim/window_frame');
+const EventChannel _systemColorChannel = EventChannel('gim/system_color');
 
 
 /// Shared desktop chrome color used by the title bar and navigation rail.
@@ -40,6 +41,7 @@ class DesktopWindowShell extends StatefulWidget {
 class _DesktopWindowShellState extends State<DesktopWindowShell> {
   Window? _window;
   ListenerId? _windowListener;
+  StreamSubscription<dynamic>? _systemColorSubscription;
   bool _isMaximized = false;
 
   bool get _isDesktop {
@@ -62,7 +64,19 @@ class _DesktopWindowShellState extends State<DesktopWindowShell> {
     _windowListener = window.addListener(_handleWindowEvent);
     if (defaultTargetPlatform == TargetPlatform.windows) {
       unawaited(_updateNativeBorderColor(DesktopWindowTheme.backgroundColor.value));
+      _systemColorSubscription = _systemColorChannel
+          .receiveBroadcastStream()
+          .listen(_handleSystemColorChanged, onError: (Object error) {
+        debugPrint('Unable to receive Windows accent color changes: $error');
+      });
     }
+  }
+
+  void _handleSystemColorChanged(dynamic value) {
+    if (value is! int) return;
+    final color = Color(value);
+    DesktopWindowTheme.backgroundColor.value = color;
+    unawaited(_updateNativeBorderColor(color));
   }
 
   void _handleWindowEvent(WindowEvent event) {
@@ -77,6 +91,7 @@ class _DesktopWindowShellState extends State<DesktopWindowShell> {
 
   @override
   void dispose() {
+    unawaited(_systemColorSubscription?.cancel());
     final window = _window;
     final listener = _windowListener;
     if (window != null && listener != null) {
@@ -231,9 +246,10 @@ class _WindowControlButton extends StatelessWidget {
               child: Icon(
                 icon,
                 size: 17,
-                color: isClose
+                color: DesktopWindowTheme.backgroundColor.value
+                            .computeLuminance() > 0.45
                     ? const Color(0xFF596273)
-                    : const Color(0xFF596273),
+                    : const Color(0xFFF2F2F2),
               ),
             ),
           ),
