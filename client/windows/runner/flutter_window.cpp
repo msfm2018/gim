@@ -55,10 +55,10 @@ bool FlutterWindow::OnCreate() {
           result->Error("invalid_arguments", "Expected an ARGB color integer.");
           return;
         }
-        if (const auto* value = std::get_if<int32_t>(arguments)) {
-          argb = static_cast<uint32_t>(*value);
-        } else if (const auto* value = std::get_if<int64_t>(arguments)) {
-          argb = static_cast<uint32_t>(*value);
+        if (const auto* value32 = std::get_if<int32_t>(arguments)) {
+          argb = static_cast<uint32_t>(*value32);
+        } else if (const auto* value64 = std::get_if<int64_t>(arguments)) {
+          argb = static_cast<uint32_t>(*value64);
         } else {
           result->Error("invalid_arguments", "Expected an ARGB color integer.");
           return;
