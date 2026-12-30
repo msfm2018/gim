@@ -54,7 +54,7 @@ class _DesktopWindowShellState extends State<DesktopWindowShell> {
   Window? _window;
   ListenerId? _windowListener;
   StreamSubscription<dynamic>? _systemColorSubscription;
-  bool _isMaximized = false;
+  final _isMaximized = false.rx;
 
   bool get _isDesktop {
     if (kIsWeb) return false;
@@ -72,7 +72,7 @@ class _DesktopWindowShellState extends State<DesktopWindowShell> {
     final window = _window;
     if (window == null) return;
 
-    _isMaximized = window.isMaximized;
+    _isMaximized.value = window.isMaximized;
     _windowListener = window.addListener(_handleWindowEvent);
     if (defaultTargetPlatform == TargetPlatform.windows) {
       unawaited(_updateNativeBorderColor(DesktopWindowTheme.backgroundColor.value));
@@ -95,8 +95,8 @@ class _DesktopWindowShellState extends State<DesktopWindowShell> {
     if (event is WindowMaximizedEvent || event is WindowRestoredEvent) {
       if (!mounted || _window == null) return;
       final maximized = _window!.isMaximized;
-      if (maximized != _isMaximized) {
-        setState(() => _isMaximized = maximized);
+      if (maximized != _isMaximized.value) {
+        _isMaximized.value = maximized;
       }
     }
   }
@@ -109,6 +109,7 @@ class _DesktopWindowShellState extends State<DesktopWindowShell> {
     if (window != null && listener != null) {
       window.removeListener(listener);
     }
+    _isMaximized.dispose();
     super.dispose();
   }
 
@@ -133,7 +134,7 @@ class _DesktopWindowShellState extends State<DesktopWindowShell> {
     } else {
       window.maximize();
     }
-    setState(() => _isMaximized = window.isMaximized);
+    _isMaximized.value = window.isMaximized;
   }
 
   @override
@@ -211,8 +212,8 @@ class _DesktopWindowShellState extends State<DesktopWindowShell> {
             ),
             _WindowControlButton(tooltip: '最小化', icon: Icons.minimize_rounded, onPressed: window.minimize),
             _WindowControlButton(
-              tooltip: _isMaximized ? '还原' : '最大化',
-              icon: _isMaximized ? Icons.filter_none_rounded : Icons.crop_square_rounded,
+              tooltip: _isMaximized.value ? '还原' : '最大化',
+              icon: _isMaximized.value ? Icons.filter_none_rounded : Icons.crop_square_rounded,
               onPressed: _toggleMaximize,
             ),
             _WindowControlButton(tooltip: '关闭', icon: Icons.close_rounded, isClose: true, onPressed: window.close),
