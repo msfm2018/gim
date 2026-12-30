@@ -1695,7 +1695,9 @@ class _ChatPageState extends State<ChatPage> {
         height: 64,
         padding: const EdgeInsets.symmetric(horizontal: 24),
         decoration: BoxDecoration(
-          color: theme.colorScheme.surface,
+          color: DesktopWindowTheme.isWindowsDesktop
+              ? DesktopWindowTheme.conversationPanelColor
+              : theme.colorScheme.surface,
           border: Border(
             bottom: BorderSide(color: theme.dividerColor),
           ),
@@ -1798,7 +1800,9 @@ Widget chatView() {
                   clipBehavior: Clip.antiAlias,
                   child: Container(
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.surface,
+                      color: DesktopWindowTheme.isWindowsDesktop
+                          ? DesktopWindowTheme.conversationPanelColor
+                          : Theme.of(context).colorScheme.surface,
                       border: Border(
                         right: BorderSide(color: Theme.of(context).dividerColor),
                       ),
@@ -1814,8 +1818,10 @@ Widget chatView() {
               ),
             ),
             Expanded(
-              child: Container(
-                color: Theme.of(context).scaffoldBackgroundColor,
+              child: Obx(() => Container(
+                color: DesktopWindowTheme.isWindowsDesktop
+                    ? DesktopWindowTheme.conversationContentColor
+                    : Theme.of(context).scaffoldBackgroundColor,
                 child: _desktopTab.value == 0
                     ? Column(
                         children: [
@@ -1825,7 +1831,7 @@ Widget chatView() {
                         ],
                       )
                     : _desktopContactProfile(),
-              ),
+              )),
             ),
             Obx(() => _desktopGroupInfoOpen && _desktopTab.value == 0 &&
                     chat.selectedFriend.value == groupPeerId
@@ -2218,7 +2224,9 @@ Widget chatView() {
       top: false,
       child: Container(
         decoration: BoxDecoration(
-          color: theme.colorScheme.surface,
+          color: DesktopWindowTheme.isWindowsDesktop
+              ? DesktopWindowTheme.conversationPanelColor
+              : theme.colorScheme.surface,
           border: Border(top: BorderSide(color: theme.dividerColor)), 
         ),
         padding: EdgeInsets.fromLTRB(isWide ? 18 : 8, isWide ? 10 : 8, isWide ? 18 : 8, 8),
