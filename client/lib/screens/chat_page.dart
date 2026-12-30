@@ -40,10 +40,10 @@ class _ChatPageState extends State<ChatPage> {
   final _conversationScrollController = ScrollController();
   final _contactsScrollController = ScrollController();
   final _contactProfileScrollController = ScrollController();
-  bool _contactProfileScrollbarHovered = false;
-  bool _messageScrollbarHovered = false;
-  bool _conversationScrollbarHovered = false;
-  bool _contactsScrollbarHovered = false;
+  final _contactProfileScrollbarHovered.value = false.rx;
+  final _messageScrollbarHovered.value = false.rx;
+  final _conversationScrollbarHovered.value = false.rx;
+  final _contactsScrollbarHovered.value = false.rx;
   final _desktopGroupInfoOpen = false.rx;
   final _desktopGroupMembersExpanded = false.rx;
   bool _callWakelockEnabled = false;
@@ -178,6 +178,10 @@ class _ChatPageState extends State<ChatPage> {
     _desktopGroupMemberQuery.dispose();
     _isInPictureInPicture.dispose();
     _isCallMiniaturized.dispose();
+    _contactProfileScrollbarHovered.dispose();
+    _messageScrollbarHovered.dispose();
+    _conversationScrollbarHovered.dispose();
+    _contactsScrollbarHovered.dispose();
     messageController.dispose();
     _mobileSearchController.dispose();
     _messageScrollController.dispose();
@@ -2471,15 +2475,15 @@ class _ChatPageState extends State<ChatPage> {
       return MouseRegion(
         onEnter: (_) {
           if (_isWide && mounted)
-            setState(() => _messageScrollbarHovered = true);
+            _messageScrollbarHovered.value = true;
         },
         onExit: (_) {
           if (_isWide && mounted)
-            setState(() => _messageScrollbarHovered = false);
+            _messageScrollbarHovered.value = false;
         },
-        child: Scrollbar(
+        child: Obx(() => Scrollbar(
           controller: _messageScrollController,
-          thumbVisibility: _isWide && _messageScrollbarHovered,
+          thumbVisibility: _isWide && _messageScrollbarHovered.value,
           child: ListView.builder(
             controller: _messageScrollController,
             key: ValueKey(friendId),
@@ -2615,7 +2619,7 @@ class _ChatPageState extends State<ChatPage> {
               );
             },
           ),
-        ),
+        )),
       );
     });
   }
@@ -3251,14 +3255,14 @@ class _ChatPageState extends State<ChatPage> {
             }).toList();
             return MouseRegion(
               onEnter: (_) {
-                if (mounted) setState(() => _contactsScrollbarHovered = true);
+                if (mounted) _contactsScrollbarHovered.value = true;
               },
               onExit: (_) {
-                if (mounted) setState(() => _contactsScrollbarHovered = false);
+                if (mounted) _contactsScrollbarHovered.value = false;
               },
-              child: Scrollbar(
+              child: Obx(() => Scrollbar(
                 controller: _contactsScrollController,
-                thumbVisibility: _contactsScrollbarHovered,
+                thumbVisibility: _contactsScrollbarHovered.value,
                 child: ListView(
                   controller: _contactsScrollController,
                   children: [
@@ -3362,7 +3366,7 @@ class _ChatPageState extends State<ChatPage> {
                     }),
                   ],
                 ),
-              ),
+              )),
             );
           }),
         ),
@@ -3665,15 +3669,15 @@ class _ChatPageState extends State<ChatPage> {
         alignment: Alignment.topCenter,
         child: MouseRegion(
           onEnter: (_) {
-            if (mounted) setState(() => _contactProfileScrollbarHovered = true);
+            if (mounted) _contactProfileScrollbarHovered.value = true;
           },
           onExit: (_) {
             if (mounted)
-              setState(() => _contactProfileScrollbarHovered = false);
+              _contactProfileScrollbarHovered.value = false;
           },
-          child: Scrollbar(
+          child: Obx(() => Scrollbar(
             controller: _contactProfileScrollController,
-            thumbVisibility: _contactProfileScrollbarHovered,
+            thumbVisibility: _contactProfileScrollbarHovered.value,
             child: SingleChildScrollView(
               controller: _contactProfileScrollController,
               padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 56),
@@ -3818,7 +3822,7 @@ class _ChatPageState extends State<ChatPage> {
                 ),
               ),
             ),
-          ),
+          )),
         ),
       );
     });
@@ -3860,15 +3864,15 @@ class _ChatPageState extends State<ChatPage> {
             return MouseRegion(
               onEnter: (_) {
                 if (mounted)
-                  setState(() => _conversationScrollbarHovered = true);
+                  _conversationScrollbarHovered.value = true;
               },
               onExit: (_) {
                 if (mounted)
-                  setState(() => _conversationScrollbarHovered = false);
+                  _conversationScrollbarHovered.value = false;
               },
-              child: Scrollbar(
+              child: Obx(() => Scrollbar(
                 controller: _conversationScrollController,
-                thumbVisibility: _conversationScrollbarHovered,
+                thumbVisibility: _conversationScrollbarHovered.value,
                 child: ListView(
                   controller: _conversationScrollController,
                   children: [
@@ -4075,7 +4079,7 @@ class _ChatPageState extends State<ChatPage> {
                       }),
                   ],
                 ),
-              ),
+              )),
             );
           }),
         ),
