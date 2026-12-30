@@ -101,7 +101,7 @@ class _DesktopWindowShellState extends State<DesktopWindowShell> {
                     _buildTitleBar(),
                     Expanded(
                       child: Padding(
-                        padding: const EdgeInsets.only(bottom: 4),
+                        padding: const EdgeInsets.only(left: 4, right: 4, bottom: 4),
                         child: const ChatPage(),
                       ),
                     ),
