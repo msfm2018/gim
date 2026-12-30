@@ -3988,7 +3988,7 @@ class ImageBubble extends StatelessWidget {
     return GestureDetector(
       onTap: () {
         LayerX.custom<void>(
-      Builder(builder: (_) => ColoredBox(
+      Builder(builder: (dialogContext) => ColoredBox(
       color: Colors.black,
       child: Stack(
               children: [
@@ -4013,7 +4013,7 @@ class ImageBubble extends StatelessWidget {
                     child: IconButton(
                       color: Colors.white,
                       icon: const Icon(Icons.close),
-                      onPressed: () => LayerX.dismiss<void>(context),
+                      onPressed: () => LayerX.dismiss<void>(dialogContext),
                     ),
                   ),
                 ),
