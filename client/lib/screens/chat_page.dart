@@ -44,13 +44,13 @@ class _ChatPageState extends State<ChatPage> {
   bool _messageScrollbarHovered = false;
   bool _conversationScrollbarHovered = false;
   bool _contactsScrollbarHovered = false;
-  bool _desktopGroupInfoOpen = false;
-  bool _desktopGroupMembersExpanded = false;
+  final _desktopGroupInfoOpen = false.rx;
+  final _desktopGroupMembersExpanded = false.rx;
   bool _callWakelockEnabled = false;
   bool _callBackgroundServiceEnabled = false;
   bool _callBackgroundServiceVideo = false;
-  bool _isInPictureInPicture = false;
-  bool _isCallMiniaturized = false;
+  final _isInPictureInPicture = false.rx;
+  final _isCallMiniaturized = false.rx;
   bool _iosCallPictureInPictureEnabled = false;
   static const MethodChannel _callBackgroundChannel = MethodChannel(
     'groupim/call_background',
@@ -58,7 +58,7 @@ class _ChatPageState extends State<ChatPage> {
   static const MethodChannel _iosCallPipChannel = MethodChannel(
     'groupim/call_pip',
   );
-  String _desktopGroupMemberQuery = '';
+  final _desktopGroupMemberQuery = ''.rx;
 
   final messageController = TextEditingController();
   final _mobileSearchController = TextEditingController();
@@ -94,8 +94,8 @@ class _ChatPageState extends State<ChatPage> {
       final arguments = call.arguments;
       final isInPictureInPicture =
           arguments is Map && arguments['isInPictureInPicture'] == true;
-      if (_isInPictureInPicture != isInPictureInPicture) {
-        setState(() => _isInPictureInPicture = isInPictureInPicture);
+      if (_isInPictureInPicture.value != isInPictureInPicture) {
+        _isInPictureInPicture.value = isInPictureInPicture;
       }
     }
 
@@ -117,7 +117,7 @@ class _ChatPageState extends State<ChatPage> {
       _mobileTab.value = 0;
       _mobileConversationOpen.value = true;
     }
-    setState(() => _isCallMiniaturized = true);
+    _isCallMiniaturized.value = true;
   }
 
   Future<void> _prepareIOSCallPictureInPicture() async {
@@ -173,6 +173,11 @@ class _ChatPageState extends State<ChatPage> {
     _desktopContactProfileId.dispose();
     _desktopContactsSection.dispose();
     _mobileConversationOpen.dispose();
+    _desktopGroupInfoOpen.dispose();
+    _desktopGroupMembersExpanded.dispose();
+    _desktopGroupMemberQuery.dispose();
+    _isInPictureInPicture.dispose();
+    _isCallMiniaturized.dispose();
     messageController.dispose();
     _mobileSearchController.dispose();
     _messageScrollController.dispose();
@@ -724,7 +729,7 @@ class _ChatPageState extends State<ChatPage> {
     _syncCallScreenAwake(state != 'idle');
     _syncCallBackgroundService(state, chat.callMedia.value == 'video');
     if (state == 'idle') {
-      _isCallMiniaturized = false;
+      _isCallMiniaturized.value = false;
       _stopIOSCallPictureInPicture();
       return const SizedBox.shrink();
     }
@@ -736,7 +741,7 @@ class _ChatPageState extends State<ChatPage> {
     final peer = chat.callPeerId.value;
     _prepareIOSCallPictureInPicture();
 
-    if (_isCallMiniaturized) {
+    if (_isCallMiniaturized.value) {
       final miniWidth = isWideCall ? 236.0 : 148.0;
       final miniHeight = isWideCall ? 176.0 : 190.0;
       return Positioned(
@@ -795,7 +800,7 @@ class _ChatPageState extends State<ChatPage> {
                     _miniCallControl(
                       Icons.open_in_full_rounded,
                       '恢复通话',
-                      () => setState(() => _isCallMiniaturized = false),
+                      () => _isCallMiniaturized.value = false,
                     ),
                     const SizedBox(width: 4),
                     _miniCallControl(
@@ -812,7 +817,7 @@ class _ChatPageState extends State<ChatPage> {
       );
     }
 
-    if (_isInPictureInPicture) {
+    if (_isInPictureInPicture.value) {
       return Positioned.fill(
         child: Material(
           color: const Color(0xFF101419),
@@ -2170,10 +2175,8 @@ class _ChatPageState extends State<ChatPage> {
               IconButton(
                 tooltip: '群聊资料',
                 onPressed: () {
-                  setState(() {
-                    _desktopGroupInfoOpen = !_desktopGroupInfoOpen;
-                    if (_desktopGroupInfoOpen) chat.requestPublicGroupMembers();
-                  });
+                  _desktopGroupInfoOpen.value = !_desktopGroupInfoOpen.value;
+                  if (_desktopGroupInfoOpen.value) chat.requestPublicGroupMembers();
                 },
                 icon: const Icon(
                   Icons.more_horiz_rounded,
@@ -2275,7 +2278,7 @@ class _ChatPageState extends State<ChatPage> {
               ),
               Obx(
                 () =>
-                    _desktopGroupInfoOpen &&
+                    _desktopGroupInfoOpen.value &&
                         _desktopTab.value == 0 &&
                         chat.selectedFriend.value == groupPeerId
                     ? _desktopPublicGroupInfoPanel()
@@ -4311,13 +4314,13 @@ class _ChatPageState extends State<ChatPage> {
           },
           ...chat.publicGroupMembers.value,
         ];
-        final query = _desktopGroupMemberQuery.trim().toLowerCase();
+        final query = _desktopGroupMemberQuery.value.trim().toLowerCase();
         final filtered = members.where((member) {
           final id = (member['user_id'] ?? '').toString().toLowerCase();
           final name = (member['nickname'] ?? '').toString().toLowerCase();
           return query.isEmpty || id.contains(query) || name.contains(query);
         }).toList();
-        final visible = query.isNotEmpty || _desktopGroupMembersExpanded
+        final visible = query.isNotEmpty || _desktopGroupMembersExpanded.value
             ? filtered
             : filtered.take(12).toList();
         return ListView(
@@ -4332,8 +4335,7 @@ class _ChatPageState extends State<ChatPage> {
                   borderRadius: BorderRadius.circular(6),
                 ),
               ),
-              onChanged: (value) =>
-                  setState(() => _desktopGroupMemberQuery = value),
+              onChanged: (value) => _desktopGroupMemberQuery.value = value,
             ),
             const SizedBox(height: 16),
             Text(
@@ -4422,11 +4424,9 @@ class _ChatPageState extends State<ChatPage> {
               ),
             if (query.isEmpty && filtered.length > 12)
               TextButton(
-                onPressed: () => setState(
-                  () => _desktopGroupMembersExpanded =
-                      !_desktopGroupMembersExpanded,
-                ),
-                child: Text(_desktopGroupMembersExpanded ? '收起' : '查看更多'),
+                onPressed: () => _desktopGroupMembersExpanded.value =
+                    !_desktopGroupMembersExpanded.value,
+                child: Text(_desktopGroupMembersExpanded.value ? '收起' : '查看更多'),
               ),
             const Divider(height: 32),
             const Text('群聊名称', style: TextStyle(fontSize: 13)),
