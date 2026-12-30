@@ -97,6 +97,21 @@ void main() async {
     }
   }
 
+  // Set the Windows native frame before the login page is rendered.
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
+    const windowFrameChannel = MethodChannel('gim/window_frame');
+    try {
+      await windowFrameChannel.invokeMethod<void>(
+        'setBorderColor',
+        const Color(0xFF111111).toARGB32(),
+      );
+    } on PlatformException catch (error) {
+      debugPrint('设置登录窗口边框颜色失败: ${error.message}');
+    } on MissingPluginException catch (error) {
+      debugPrint('窗口边框通道不可用: $error');
+    }
+  }
+
   runApp(const MyApp());
 }
 
