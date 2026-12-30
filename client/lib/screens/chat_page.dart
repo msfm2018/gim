@@ -1714,6 +1714,8 @@ class _ChatPageState extends State<ChatPage> {
                 children: [
                   Text(title,
                       style: theme.textTheme.titleMedium?.copyWith(
+                        color: const Color(0xFF202124),
+                        fontSize: 16,
                         fontWeight: FontWeight.w600,
                       )),
                   const SizedBox(height: 4),
@@ -3331,9 +3333,11 @@ Widget voiceHoldButton() {
                           const SizedBox(width: 5),
                           Text(
                             isOnline ? '在线' : '离线',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
-                              color: Color(0xFF8993A3),
+                              color: selected
+                                  ? Colors.white70
+                                  : const Color(0xFF68717D),
                             ),
                           ),
                         ],
@@ -3926,13 +3930,25 @@ Widget voiceHoldButton() {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
+                          color: selected
+                              ? Colors.white
+                              : const Color(0xFF202124),
+                          fontSize: 14,
                           fontWeight: selected
                               ? FontWeight.w600
-                              : FontWeight.normal,
+                              : FontWeight.w500,
                         ),
                       ),
                       const SizedBox(height: 2),
-                      subtitleWidget,
+                      DefaultTextStyle.merge(
+                        style: TextStyle(
+                          color: selected
+                              ? Colors.white70
+                              : const Color(0xFF68717D),
+                          fontSize: 12,
+                        ),
+                        child: subtitleWidget,
+                      ),
                     ],
                   ),
                 ),
