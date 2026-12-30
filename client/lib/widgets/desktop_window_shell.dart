@@ -17,6 +17,18 @@ const EventChannel _systemColorChannel = EventChannel('gim/system_color');
 class DesktopWindowTheme {
   static final backgroundColor = const Color(0xFFE7E7E7).rx;
 
+  /// Keep these linked surfaces exclusive to the Windows desktop experience.
+  static bool get isWindowsDesktop =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+
+  /// A subtle tint keeps the conversation list coordinated with the title bar.
+  static Color get conversationPanelColor =>
+      Color.lerp(Colors.white, backgroundColor.value, 0.12)!;
+
+  /// The message canvas uses a slightly stronger tint to preserve visual hierarchy.
+  static Color get conversationContentColor =>
+      Color.lerp(const Color(0xFFF4F6F8), backgroundColor.value, 0.18)!;
+
   /// Selection color stays visually distinct from every title-bar palette choice.
   static Color get selectedItemColor =>
       backgroundColor.value.computeLuminance() > 0.45
