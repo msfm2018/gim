@@ -1,6 +1,16 @@
 #include "flutter_window.h"
 
+#include <cstdint>
 #include <optional>
+#include <variant>
+
+#include <dwmapi.h>
+#include <flutter/method_channel.h>
+#include <flutter/standard_method_codec.h>
+
+#ifndef DWMWA_BORDER_COLOR
+#define DWMWA_BORDER_COLOR 34
+#endif
 
 #include "flutter/generated_plugin_registrant.h"
 
@@ -26,6 +36,46 @@ bool FlutterWindow::OnCreate() {
   }
   RegisterPlugins(flutter_controller_->engine());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
+
+  const flutter::MethodChannel<flutter::EncodableValue> window_frame_channel(
+      flutter_controller_->engine()->messenger(), "gim/window_frame",
+      &flutter::StandardMethodCodec::GetInstance());
+  window_frame_channel.SetMethodCallHandler(
+      [this](const flutter::MethodCall<flutter::EncodableValue>& call,
+             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+                 result) {
+        if (call.method_name() != "setBorderColor") {
+          result->NotImplemented();
+          return;
+        }
+
+        uint32_t argb = 0;
+        const auto* arguments = call.arguments();
+        if (arguments == nullptr) {
+          result->Error("invalid_arguments", "Expected an ARGB color integer.");
+          return;
+        }
+        if (const auto* value32 = std::get_if<int32_t>(arguments)) {
+          argb = static_cast<uint32_t>(*value32);
+        } else if (const auto* value64 = std::get_if<int64_t>(arguments)) {
+          argb = static_cast<uint32_t>(*value64);
+        } else {
+          result->Error("invalid_arguments", "Expected an ARGB color integer.");
+          return;
+        }
+
+        const COLORREF border_color =
+            RGB((argb >> 16) & 0xFF, (argb >> 8) & 0xFF, argb & 0xFF);
+        const HRESULT status =
+            DwmSetWindowAttribute(GetHandle(), DWMWA_BORDER_COLOR,
+                                  &border_color, sizeof(border_color));
+        if (SUCCEEDED(status)) {
+          result->Success();
+        } else {
+          result->Error("dwm_failed",
+                        "Windows could not apply the native border color.");
+        }
+      });
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
     this->Show();

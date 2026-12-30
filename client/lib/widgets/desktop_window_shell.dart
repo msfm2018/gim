@@ -1,10 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:rxflare/rxflare.dart';
 
 import '../screens/chat_page.dart';
+
+const MethodChannel _windowFrameChannel = MethodChannel('gim/window_frame');
 
 
 /// Shared desktop chrome color used by the title bar and navigation rail.
@@ -55,6 +60,9 @@ class _DesktopWindowShellState extends State<DesktopWindowShell> {
 
     _isMaximized = window.isMaximized;
     _windowListener = window.addListener(_handleWindowEvent);
+    if (defaultTargetPlatform == TargetPlatform.windows) {
+      unawaited(_updateNativeBorderColor(DesktopWindowTheme.backgroundColor.value));
+    }
   }
 
   void _handleWindowEvent(WindowEvent event) {
@@ -75,6 +83,19 @@ class _DesktopWindowShellState extends State<DesktopWindowShell> {
       window.removeListener(listener);
     }
     super.dispose();
+  }
+
+  Future<void> _updateNativeBorderColor(Color color) async {
+    try {
+      await _windowFrameChannel.invokeMethod<void>(
+        'setBorderColor',
+        color.toARGB32(),
+      );
+    } on PlatformException catch (error) {
+      debugPrint('Unable to update native window border color: ${error.message}');
+    } on MissingPluginException catch (error) {
+      debugPrint('Native window border channel is unavailable: $error');
+    }
   }
 
   void _toggleMaximize() {
@@ -137,7 +158,12 @@ class _DesktopWindowShellState extends State<DesktopWindowShell> {
             PopupMenuButton<Color>(
               tooltip: '标题栏颜色',
               icon: const Icon(Icons.palette_outlined, size: 18),
-              onSelected: (color) => DesktopWindowTheme.backgroundColor.value = color,
+              onSelected: (color) {
+                DesktopWindowTheme.backgroundColor.value = color;
+                if (defaultTargetPlatform == TargetPlatform.windows) {
+                  unawaited(_updateNativeBorderColor(color));
+                }
+              },
               itemBuilder: (context) => [
                 for (final color in DesktopWindowTheme.palette)
                   PopupMenuItem<Color>(
