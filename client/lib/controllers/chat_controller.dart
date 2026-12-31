@@ -75,6 +75,7 @@ class ChatController {
   DateTime? _recordStart;
   bool _starting = false;
   bool _stopRequested = false;
+  List<String> _pendingGroupInviteIds = [];
 
   // 好友通讯录（包含离线好友）；在线用户仅作为状态缓存，不直接展示为联系人。
   final friends = <Map<String, dynamic>>[].rxList;
@@ -591,10 +592,27 @@ class ChatController {
     _ws?.sendJson({'type': 'group_invite_list'});
   }
 
-  void createPrivateGroup(String name) {
+  void createPrivateGroup(
+    String name, {
+    List<String> memberIds = const [],
+  }) {
     final value = name.trim();
-    if (connected.value && value.isNotEmpty) {
-      _ws?.sendJson({'type': 'group_create', 'name': value});
+    if (!connected.value || value.isEmpty) return;
+    _pendingGroupInviteIds = memberIds
+        .where((id) => id.trim().isNotEmpty && id != username.value)
+        .toSet()
+        .toList();
+    _ws?.sendJson({'type': 'group_create', 'name': value});
+  }
+
+  void renamePrivateGroup(String groupId, String name) {
+    final value = name.trim();
+    if (connected.value && groupId.isNotEmpty && value.isNotEmpty) {
+      _ws?.sendJson({
+        'type': 'group_rename',
+        'group_id': groupId,
+        'name': value,
+      });
     }
   }
 
@@ -1768,9 +1786,28 @@ class ChatController {
 
         case 'group_created':
           final groupId = data['group_id']?.toString() ?? '';
+          final inviteIds = List<String>.from(_pendingGroupInviteIds);
+          _pendingGroupInviteIds = [];
           status.value = '私有群组已创建';
           requestPrivateGroups();
-          if (groupId.isNotEmpty) selectFriend(groupId);
+          if (groupId.isNotEmpty) {
+            selectFriend(groupId);
+            for (final userId in inviteIds) {
+              inviteToGroup(groupId, userId);
+            }
+          }
+          break;
+
+        case 'group_renamed':
+          final groupId = data['group_id']?.toString() ?? '';
+          final name = data['name']?.toString() ?? '';
+          for (var i = 0; i < privateGroups.length; i++) {
+            if (privateGroups[i]['group_id'] == groupId) {
+              privateGroups[i] = {...privateGroups[i], 'name': name};
+            }
+          }
+          requestPrivateGroups();
+          status.value = '群名称已更新';
           break;
 
         case 'group_joined':
