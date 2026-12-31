@@ -676,6 +676,15 @@ class _ChatPageState extends State<ChatPage> {
                                   icon: const Icon(Icons.people_outline_rounded),
                                 );
                               }
+                              if (chat.privateGroups.value.any(
+                                (group) => group['group_id'] == id,
+                              )) {
+                                return IconButton(
+                                  tooltip: '群成员与管理',
+                                  onPressed: () => _showGroupMembersDialog(id),
+                                  icon: const Icon(Icons.people_outline_rounded),
+                                );
+                              }
                               final online = chat.friends.value.any(
                                 (f) => f['user_id'] == id && f['online'] == true,
                               );
@@ -2247,6 +2256,15 @@ class _ChatPageState extends State<ChatPage> {
                 ],
               ),
             ),
+            if (isGroup && id != groupPeerId)
+              IconButton(
+                tooltip: '群成员与管理',
+                onPressed: () => _showGroupMembersDialog(id),
+                icon: const Icon(
+                  Icons.people_outline_rounded,
+                  color: Color(0xFF7D8795),
+                ),
+              ),
             if (id == groupPeerId)
               IconButton(
                 tooltip: '群聊资料',
@@ -4696,6 +4714,66 @@ class _ChatPageState extends State<ChatPage> {
     });
   }
 
+  void _showRenameGroupDialog(String groupId, String currentName) {
+    final controller = TextEditingController(text: currentName);
+    LayerX.custom<void>(
+      Builder(
+        builder: (dialogContext) => Material(
+          color: DesktopWindowTheme.isWindowsDesktop
+              ? DesktopWindowTheme.conversationContentColor
+              : Theme.of(context).colorScheme.surface,
+          borderRadius: BorderRadius.circular(16),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    '修改群聊名称',
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: controller,
+                    autofocus: true,
+                    maxLength: 20,
+                    decoration: const InputDecoration(
+                      hintText: '请输入群聊名称',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      const Spacer(),
+                      TextButton(
+                        onPressed: () => LayerX.dismiss<void>(dialogContext),
+                        child: const Text('取消'),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        onPressed: () {
+                          final name = controller.text.trim();
+                          if (name.isEmpty) return;
+                          chat.renamePrivateGroup(groupId, name);
+                          LayerX.dismiss<void>(dialogContext);
+                        },
+                        child: const Text('保存'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ).whenComplete(controller.dispose);
+  }
+
   void _showCreateGroupDialog() {
     final searchController = TextEditingController();
     final nameController = TextEditingController();
@@ -5280,7 +5358,41 @@ class _ChatPageState extends State<ChatPage> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text('群成员与权限'),
+                  Obx(() {
+                    final group = chat.privateGroups.firstWhere(
+                      (item) => item['group_id'] == groupId,
+                      orElse: () => <String, dynamic>{},
+                    );
+                    final isOwner =
+                        group['owner_id'] == chat.username.value;
+                    final isAdmin = chat.groupMemberRows.any(
+                      (member) =>
+                          member['user_id'] == chat.username.value &&
+                          member['role'] == 'admin',
+                    );
+                    return Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            '群成员与权限',
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        if (isOwner || isAdmin)
+                          TextButton.icon(
+                            onPressed: () => _showRenameGroupDialog(
+                              groupId,
+                              (group['name'] ?? '').toString(),
+                            ),
+                            icon: const Icon(Icons.edit_outlined, size: 17),
+                            label: const Text('修改群名'),
+                          ),
+                      ],
+                    );
+                  }),
                   const SizedBox(height: 16),
                   SizedBox(
                     width: 420,
