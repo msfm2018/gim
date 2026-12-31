@@ -1600,17 +1600,6 @@ class _ChatPageState extends State<ChatPage> {
                   onTap: () => _showFriendRequestsSheet(),
                 ),
                 const Divider(height: 1, indent: 72),
-                ListTile(
-                  leading: _mobileAvatar('群聊', group: true),
-                  title: const Text('群聊'),
-                  subtitle: Text('${chat.privateGroups.length} 个群聊'),
-                  trailing: const Icon(
-                    Icons.chevron_right,
-                    color: Color(0xFFBBBBBB),
-                  ),
-                  onTap: _showMobileGroupsSheet,
-                ),
-                const Divider(height: 1, indent: 72),
                 const Padding(
                   padding: EdgeInsets.fromLTRB(16, 18, 16, 8),
                   child: Text(
@@ -3469,27 +3458,6 @@ class _ChatPageState extends State<ChatPage> {
                               )
                             : _mobileUnreadBadge(chat.pendingRequests.length),
                         onTap: () => _desktopContactsSection.value = 'requests',
-                      ),
-                      const Divider(height: 1, indent: 68),
-                      ListTile(
-                        dense: true,
-                        leading: const CircleAvatar(
-                          backgroundColor: Color(0xFF1485EE),
-                          child: Icon(Icons.groups, color: Colors.white),
-                        ),
-                        title: const Text(
-                          '群聊',
-                          style: TextStyle(color: Color(0xFF202124)),
-                        ),
-                        subtitle: Text(
-                          '${chat.privateGroups.length} 个群聊',
-                          style: const TextStyle(color: Color(0xFF68717D)),
-                        ),
-                        trailing: const Icon(
-                          Icons.chevron_right,
-                          color: Color(0xFFBBBBBB),
-                        ),
-                        onTap: () => _desktopContactsSection.value = 'groups',
                       ),
                       const Divider(height: 1, indent: 68),
                       Padding(
@@ -5741,8 +5709,6 @@ class _ChatPageState extends State<ChatPage> {
                                 } else if (action == 'admin' ||
                                     action == 'member') {
                                   chat.setGroupRole(groupId, id, action);
-                                } else if (action == 'owner') {
-                                  chat.transferGroupOwnership(groupId, id);
                                 }
                               },
                               itemBuilder: (_) => [
@@ -5758,10 +5724,6 @@ class _ChatPageState extends State<ChatPage> {
                                   const PopupMenuItem(
                                     value: 'kick',
                                     child: Text('移出群聊'),
-                                  ),
-                                  const PopupMenuItem(
-                                    value: 'owner',
-                                    child: Text('转让群主'),
                                   ),
                                 ],
                                 if (myRole == 'admin' && role == 'member')
@@ -5929,11 +5891,6 @@ class _ChatPageState extends State<ChatPage> {
                                           id,
                                           name,
                                         );
-                                      } else if (action == 'owner') {
-                                        chat.transferGroupOwnership(
-                                          groupId,
-                                          id,
-                                        );
                                       }
                                     },
                                     itemBuilder: (_) => [
@@ -5949,10 +5906,6 @@ class _ChatPageState extends State<ChatPage> {
                                         const PopupMenuItem(
                                           value: 'kick',
                                           child: Text('移出群组'),
-                                        ),
-                                        const PopupMenuItem(
-                                          value: 'owner',
-                                          child: Text('转让群主'),
                                         ),
                                       ],
                                       if (myRole == 'admin' && role == 'member')
