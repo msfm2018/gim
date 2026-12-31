@@ -330,6 +330,35 @@ handle_msg(#{<<"type">> := <<"group_create">>, <<"name">> := Name}, State)
         _ -> send_error(<<"群名称无效或创建失败">>, State)
     end;
 
+handle_msg(#{<<"type">> := <<"group_rename">>,
+             <<"group_id">> := GroupId, <<"name">> := Name}, State)
+        when is_binary(GroupId), is_binary(Name) ->
+    ActorId = maps:get(user_id, State),
+    case chat_db:rename_group(ActorId, GroupId, Name) of
+        ok ->
+            case chat_db:group_members(GroupId, ActorId) of
+                {ok, Members} ->
+                    lists:foreach(
+                        fun(Member) ->
+                            MemberId = maps:get(user_id, Member),
+                            _ = chat_registry:send_to(MemberId, #{
+                                <<"type">> => <<"group_renamed">>,
+                                <<"group_id">> => GroupId,
+                                <<"name">> => Name
+                            })
+                        end, Members);
+                _ -> ok
+            end,
+            send_json(#{<<"type">> => <<"group_renamed">>,
+                        <<"group_id">> => GroupId,
+                        <<"name">> => Name}, State);
+        {error, permission_denied} ->
+            send_error(<<"只有群主或管理员可以修改群名称">>, State);
+        {error, not_group_member} ->
+            send_error(<<"你不是该群成员">>, State);
+        _ -> send_error(<<"群名称无效或修改失败">>, State)
+    end;
+
 handle_msg(#{<<"type">> := <<"group_list">>}, State) ->
     Groups = [
         #{<<"group_id">> => maps:get(group_id, G),
