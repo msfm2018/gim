@@ -4782,11 +4782,11 @@ class _ChatPageState extends State<ChatPage> {
     var nameManuallyEdited = false;
 
     String defaultName() {
-      final selectedFriends = chat.friends.where(
-        (friend) => selectedIds.contains((friend['user_id'] ?? '').toString()),
-      ).toList();
-      final names = selectedFriends.take(2).map((friend) {
-        final id = (friend['user_id'] ?? '').toString();
+      final names = selectedIds.take(2).map((id) {
+        final friend = chat.friends.firstWhere(
+          (item) => item['user_id'] == id,
+          orElse: () => {'user_id': id, 'nickname': id},
+        );
         return (friend['nickname'] ?? id).toString().trim();
       }).where((name) => name.isNotEmpty).toList();
       return names.isEmpty ? '' : names.join('、').characters.take(20).join();
