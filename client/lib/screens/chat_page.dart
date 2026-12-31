@@ -4697,61 +4697,263 @@ class _ChatPageState extends State<ChatPage> {
   }
 
   void _showCreateGroupDialog() {
-    final controller = TextEditingController();
-    LayerX.custom<void>(
-      Builder(
-        builder: (dialogContext) => Material(
-          color: DesktopWindowTheme.isWindowsDesktop
-              ? DesktopWindowTheme.conversationContentColor
-              : Theme.of(context).dialogBackgroundColor,
-          borderRadius: BorderRadius.circular(16),
-          clipBehavior: Clip.antiAlias,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560, maxHeight: 760),
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text('创建私有群组'),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: controller,
-                    autofocus: true,
-                    maxLength: 40,
-                    decoration: const InputDecoration(labelText: '群组名称'),
-                    onSubmitted: (_) {
-                      chat.createPrivateGroup(controller.text);
-                      LayerX.dismiss<void>(dialogContext);
-                    },
+    final searchController = TextEditingController();
+    final nameController = TextEditingController();
+    final selectedIds = <String>{};
+    var searchText = '';
+    var nameManuallyEdited = false;
+
+    String defaultName() {
+      final selectedFriends = chat.friends.where(
+        (friend) => selectedIds.contains((friend['user_id'] ?? '').toString()),
+      ).toList();
+      final names = selectedFriends.take(2).map((friend) {
+        final id = (friend['user_id'] ?? '').toString();
+        return (friend['nickname'] ?? id).toString().trim();
+      }).where((name) => name.isNotEmpty).toList();
+      return names.isEmpty ? '' : names.join('、').characters.take(20).join();
+    }
+
+    void syncDefaultName() {
+      if (!nameManuallyEdited) {
+        nameController.text = defaultName();
+        nameController.selection = TextSelection.fromPosition(
+          TextPosition(offset: nameController.text.length),
+        );
+      }
+    }
+
+    Widget buildPicker(
+      BuildContext pickerContext,
+      StateSetter setPickerState,
+      bool desktop,
+      VoidCallback close,
+    ) {
+      final query = searchText.trim().toLowerCase();
+      final visibleFriends = chat.friends.where((friend) {
+        final id = (friend['user_id'] ?? '').toString();
+        final name = (friend['nickname'] ?? id).toString();
+        return query.isEmpty ||
+            id.toLowerCase().contains(query) ||
+            name.toLowerCase().contains(query);
+      }).toList();
+
+      Widget friendList() => ListView(
+        children: [
+          if (visibleFriends.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(24),
+              child: Center(child: Text('没有找到匹配的好友')),
+            ),
+          ...visibleFriends.map((friend) {
+            final id = (friend['user_id'] ?? '').toString();
+            final name = (friend['nickname'] ?? id).toString();
+            return CheckboxListTile(
+              value: selectedIds.contains(id),
+              dense: !desktop,
+              controlAffinity: ListTileControlAffinity.leading,
+              secondary: _mobileAvatar(
+                name,
+                avatarUrl: friend['avatar_url']?.toString(),
+                radius: 18,
+              ),
+              title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+              subtitle: Text(id, maxLines: 1, overflow: TextOverflow.ellipsis),
+              onChanged: (value) => setPickerState(() {
+                if (value == true) {
+                  selectedIds.add(id);
+                } else {
+                  selectedIds.remove(id);
+                }
+                syncDefaultName();
+              }),
+            );
+          }),
+        ],
+      );
+
+      Widget selectedPanel() => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '已选择 ${selectedIds.length} 位联系人',
+            style: const TextStyle(color: Color(0xFF68717D), fontSize: 13),
+          ),
+          const SizedBox(height: 8),
+          if (selectedIds.isEmpty)
+            const Text(
+              '选择联系人后会显示在这里',
+              style: TextStyle(color: Color(0xFF8993A3), fontSize: 12),
+            )
+          else
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: selectedIds.map((id) {
+                final friend = chat.friends.firstWhere(
+                  (item) => item['user_id'] == id,
+                  orElse: () => {'user_id': id, 'nickname': id},
+                );
+                final name = (friend['nickname'] ?? id).toString();
+                return InputChip(
+                  avatar: _mobileAvatar(
+                    name,
+                    avatarUrl: friend['avatar_url']?.toString(),
+                    radius: 11,
                   ),
-                  const SizedBox(height: 16),
-                  Wrap(
-                    alignment: WrapAlignment.end,
-                    spacing: 8,
-                    runSpacing: 8,
+                  label: Text(name),
+                  onDeleted: () => setPickerState(() {
+                    selectedIds.remove(id);
+                    syncDefaultName();
+                  }),
+                );
+              }).toList(),
+            ),
+        ],
+      );
+
+      return Material(
+        color: DesktopWindowTheme.isWindowsDesktop
+            ? DesktopWindowTheme.conversationContentColor
+            : Theme.of(pickerContext).colorScheme.surface,
+        borderRadius: BorderRadius.circular(desktop ? 16 : 20),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(16, 16, 16, desktop ? 16 : 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '发起群聊',
+                      style: Theme.of(pickerContext).textTheme.titleLarge
+                          ?.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  Text(
+                    '已选择 ${selectedIds.length} 人',
+                    style: const TextStyle(color: Color(0xFF8993A3), fontSize: 12),
+                  ),
+                  if (!desktop)
+                    IconButton(
+                      tooltip: '关闭',
+                      onPressed: close,
+                      icon: const Icon(Icons.close),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: searchController,
+                decoration: const InputDecoration(
+                  hintText: '搜索联系人',
+                  prefixIcon: Icon(Icons.search),
+                  isDense: true,
+                  border: OutlineInputBorder(),
+                ),
+                onChanged: (value) => setPickerState(() {
+                  searchText = value;
+                }),
+              ),
+              const SizedBox(height: 12),
+              if (desktop)
+                Expanded(
+                  child: Row(
                     children: [
-                      TextButton(
-                        onPressed: () => LayerX.dismiss<void>(dialogContext),
-                        child: const Text('取消'),
-                      ),
-                      FilledButton(
-                        onPressed: () {
-                          chat.createPrivateGroup(controller.text);
-                          LayerX.dismiss<void>(dialogContext);
-                        },
-                        child: const Text('创建'),
-                      ),
+                      Expanded(child: friendList()),
+                      const VerticalDivider(width: 16),
+                      SizedBox(width: 230, child: selectedPanel()),
                     ],
                   ),
+                )
+              else ...[
+                selectedPanel(),
+                const SizedBox(height: 8),
+                Expanded(child: friendList()),
+              ],
+              const SizedBox(height: 12),
+              TextField(
+                controller: nameController,
+                maxLength: 20,
+                decoration: const InputDecoration(
+                  labelText: '群聊名称',
+                  hintText: '默认使用前两位联系人的昵称',
+                  isDense: true,
+                  border: OutlineInputBorder(),
+                ),
+                onChanged: (_) => nameManuallyEdited = true,
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  const Spacer(),
+                  TextButton(onPressed: close, child: const Text('取消')),
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    onPressed: selectedIds.isEmpty ||
+                            nameController.text.trim().isEmpty
+                        ? null
+                        : () {
+                            chat.createPrivateGroup(
+                              nameController.text.trim(),
+                              memberIds: selectedIds.toList(),
+                            );
+                            close();
+                          },
+                    child: Text('完成（${selectedIds.length}）'),
+                  ),
                 ],
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (_isWide) {
+      LayerX.custom<void>(
+        Builder(
+          builder: (dialogContext) => StatefulBuilder(
+            builder: (context, setPickerState) => SizedBox(
+              width: 760,
+              height: 620,
+              child: buildPicker(
+                context,
+                setPickerState,
+                true,
+                () => LayerX.dismiss<void>(dialogContext),
               ),
             ),
           ),
         ),
-      ),
-    ).whenComplete(controller.dispose);
+      ).whenComplete(() {
+        searchController.dispose();
+        nameController.dispose();
+      });
+    } else {
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        backgroundColor: Colors.transparent,
+        builder: (sheetContext) => StatefulBuilder(
+          builder: (context, setPickerState) => SizedBox(
+            height: MediaQuery.sizeOf(context).height * 0.88,
+            child: buildPicker(
+              context,
+              setPickerState,
+              false,
+              () => Navigator.of(sheetContext).pop(),
+            ),
+          ),
+        ),
+      ).whenComplete(() {
+        searchController.dispose();
+        nameController.dispose();
+      });
+    }
   }
 
   Widget _desktopPublicGroupInfoPanel() {
