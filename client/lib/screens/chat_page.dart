@@ -3382,7 +3382,7 @@ class _ChatPageState extends State<ChatPage> {
                               id,
                               style: const TextStyle(
                                 fontSize: 11,
-                                color: Color(0xFF999999),
+                                color: Color(0xFF68717D),
                               ),
                             ),
                             trailing: Icon(
