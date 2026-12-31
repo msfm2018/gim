@@ -4851,6 +4851,7 @@ class _ChatPageState extends State<ChatPage> {
       );
 
       Widget selectedPanel() => Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
@@ -4864,10 +4865,13 @@ class _ChatPageState extends State<ChatPage> {
               style: TextStyle(color: Color(0xFF8993A3), fontSize: 12),
             )
           else
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: selectedIds.map((id) {
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: desktop ? 420 : 76),
+              child: SingleChildScrollView(
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: selectedIds.map((id) {
                 final friend = chat.friends.firstWhere(
                   (item) => item['user_id'] == id,
                   orElse: () => {'user_id': id, 'nickname': id},
@@ -4885,7 +4889,9 @@ class _ChatPageState extends State<ChatPage> {
                     syncDefaultName();
                   }),
                 );
-              }).toList(),
+                  }).toList(),
+                ),
+              ),
             ),
         ],
       );
