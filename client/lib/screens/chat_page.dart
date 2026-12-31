@@ -5574,6 +5574,15 @@ class _ChatPageState extends State<ChatPage> {
                   SizedBox(
                     width: 420,
                     child: Obx(() {
+                      final myMembers = chat.groupMemberRows
+                          .where((member) =>
+                              member['user_id'] == chat.username.value)
+                          .toList();
+                      final myRole = myMembers.isEmpty
+                          ? 'member'
+                          : (myMembers.first['role'] ?? 'member').toString();
+                      final isOwner = myRole == 'owner';
+                      final canManage = isOwner || myRole == 'admin';
                       if (chat.groupMembersGroupId.value != groupId) {
                         return const Center(child: CircularProgressIndicator());
                       }
@@ -5596,7 +5605,7 @@ class _ChatPageState extends State<ChatPage> {
                             ),
                             title: Text(name),
                             subtitle: Text('$id · $role'),
-                            trailing: isSelf
+                            trailing: isSelf || !canManage
                                 ? null
                                 : PopupMenuButton<String>(
                                     onSelected: (action) {
@@ -5613,7 +5622,7 @@ class _ChatPageState extends State<ChatPage> {
                                       }
                                     },
                                     itemBuilder: (_) => [
-                                      if (role != 'owner') ...[
+                                      if (isOwner && role != 'owner') ...[
                                         const PopupMenuItem(
                                           value: 'admin',
                                           child: Text('设为管理员'),
@@ -5626,16 +5635,15 @@ class _ChatPageState extends State<ChatPage> {
                                           value: 'kick',
                                           child: Text('移出群组'),
                                         ),
-                                      ],
-                                      if (chat.privateGroups.value.any(
-                                        (g) =>
-                                            g['group_id'] == groupId &&
-                                            g['owner_id'] ==
-                                                chat.username.value,
-                                      ))
                                         const PopupMenuItem(
                                           value: 'owner',
                                           child: Text('转让群主'),
+                                        ),
+                                      ],
+                                      if (myRole == 'admin' && role == 'member')
+                                        const PopupMenuItem(
+                                          value: 'kick',
+                                          child: Text('移出群组'),
                                         ),
                                     ],
                                   ),
