@@ -3225,9 +3225,15 @@ class _ChatPageState extends State<ChatPage> {
               bottom: BorderSide(color: Theme.of(context).dividerColor),
             ),
           ),
-          child: const Text(
+          child: Text(
             '通讯录',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+              color: DesktopWindowTheme.isWindowsDesktop
+                  ? const Color(0xFF202124)
+                  : null,
+            ),
           ),
         ),
         Padding(
@@ -3235,9 +3241,21 @@ class _ChatPageState extends State<ChatPage> {
           child: TextField(
             controller: _mobileSearchController,
             onChanged: (value) => _mobileSearchQuery.value = value,
+            style: DesktopWindowTheme.isWindowsDesktop
+                ? const TextStyle(color: Color(0xFF202124))
+                : null,
             decoration: InputDecoration(
               hintText: '搜索联系人',
-              prefixIcon: const Icon(Icons.search, size: 19),
+              hintStyle: DesktopWindowTheme.isWindowsDesktop
+                  ? const TextStyle(color: Color(0xFF8993A3))
+                  : null,
+              prefixIcon: Icon(
+                Icons.search,
+                size: 19,
+                color: DesktopWindowTheme.isWindowsDesktop
+                    ? const Color(0xFF8993A3)
+                    : null,
+              ),
               isDense: true,
               filled: true,
               fillColor: DesktopWindowTheme.isWindowsDesktop
