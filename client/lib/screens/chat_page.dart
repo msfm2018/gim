@@ -1345,6 +1345,7 @@ class _ChatPageState extends State<ChatPage> {
                   'title': (group['name'] ?? group['group_id']).toString(),
                   'group': true,
                   'subtitle': '已退出群聊 · 历史记录',
+                  'exited': true,
                 },
               ),
               ...chat.conversationFriends.map(
@@ -1362,6 +1363,9 @@ class _ChatPageState extends State<ChatPage> {
               return bTime.compareTo(aTime);
             });
             final filtered = entries.where((entry) {
+              if (chat.isConversationHidden(entry['id'].toString())) {
+                return false;
+              }
               if (query.isEmpty) return true;
               final id = entry['id'].toString().toLowerCase();
               final title = entry['title'].toString().toLowerCase();
@@ -1489,6 +1493,65 @@ class _ChatPageState extends State<ChatPage> {
                             ],
                           ),
                         ),
+                        if (entry['group'] == true && id != groupPeerId)
+                          PopupMenuButton<String>(
+                            tooltip: '群聊操作',
+                            icon: const Icon(Icons.more_vert_rounded),
+                            onSelected: (action) async {
+                              if (action == 'members') {
+                                _showGroupMembersDialog(id);
+                              } else if (action == 'invite') {
+                                _showInviteToGroupDialog(id);
+                              } else if (action == 'leave') {
+                                final confirmed = await LayerX.confirm(
+                                  '退出后，你将不再接收这个群的新消息。是否退出“$title”？',
+                                  context: context,
+                                  title: '退出群聊？',
+                                  yesText: '退出',
+                                  noText: '取消',
+                                  barrierDismissible: true,
+                                );
+                                if (confirmed == true) {
+                                  chat.leavePrivateGroup(id);
+                                }
+                              } else if (action == 'hide') {
+                                final exited = entry['exited'] == true;
+                                final confirmed = await LayerX.confirm(
+                                  exited
+                                      ? '将从你的消息列表中删除“$title”的历史记录，不影响其他成员。'
+                                      : '仅从你的消息列表中删除“$title”，不会退出群聊，也不会影响群内其他成员。',
+                                  context: context,
+                                  title: '删除群聊？',
+                                  yesText: '删除',
+                                  noText: '取消',
+                                  barrierDismissible: true,
+                                );
+                                if (confirmed == true) {
+                                  await chat.hideConversationLocally(id);
+                                }
+                              }
+                            },
+                            itemBuilder: (_) => [
+                              if (entry['exited'] != true) ...[
+                                const PopupMenuItem(
+                                  value: 'members',
+                                  child: Text('群成员与管理'),
+                                ),
+                                const PopupMenuItem(
+                                  value: 'invite',
+                                  child: Text('邀请成员'),
+                                ),
+                                const PopupMenuItem(
+                                  value: 'leave',
+                                  child: Text('退出群聊'),
+                                ),
+                              ],
+                              const PopupMenuItem(
+                                value: 'hide',
+                                child: Text('从消息列表删除'),
+                              ),
+                            ],
+                          ),
                       ],
                     ),
                   ),
