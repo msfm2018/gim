@@ -26,6 +26,18 @@ import '../services/webrtc_call_service.dart';
 import '../widgets/desktop_window_shell.dart';
 import '../utils/file_download_helper.dart';
 
+/// 微信桌面端没有自带字体文件，用的是系统本身的中文字体：
+/// macOS 苹方、Windows 微软雅黑、Linux Noto Sans CJK。
+/// 下面这条回退链保证缺字时也能落到合适的中文字体，不会出现方框/粗细不一。
+const List<String> _weChatFontFallback = <String>[
+  'PingFang SC',
+  'Microsoft YaHei UI',
+  'Microsoft YaHei',
+  'Noto Sans CJK SC',
+  'Source Han Sans SC',
+  'WenQuanYi Micro Hei',
+];
+
 class ChatPage extends StatefulWidget {
   const ChatPage({super.key});
 
@@ -421,7 +433,7 @@ class _ChatPageState extends State<ChatPage> {
                               const SizedBox(height: 10),
                               Text(
                                 status,
-                                style: const TextStyle(fontSize: 13),
+                                style: const TextStyle(fontSize: 12),
                               ),
                             ],
                           ),
@@ -509,224 +521,272 @@ class _ChatPageState extends State<ChatPage> {
     }
   }
 
+  /// 微信桌面端用的具体字体：就是系统自带的那一款，按平台选。
+  /// 返回 null 表示交给系统默认（Web / 移动端与微信的行为一致）。
+  String? get _weChatFontFamily {
+    switch (defaultTargetPlatform) {
+      case TargetPlatform.macOS:
+        return 'PingFang SC'; // 苹方，微信 Mac 版用的就是它
+      case TargetPlatform.windows:
+        return 'Microsoft YaHei UI'; // 微软雅黑 UI，微信 Windows 版用的就是它
+      case TargetPlatform.linux:
+        return 'Noto Sans CJK SC';
+      default:
+        return null;
+    }
+  }
+
+  /// 微信桌面端的文字刻度：正文 14、次要 12、面板标题 16~17、大标题 18。
+  /// 字体按平台选系统字体（等同微信），字重和颜色继承原主题（跟着系统深浅色走）。
+  TextTheme _withWeChatTypeScale(TextTheme base) {
+    TextStyle? s(TextStyle? style, double size) => style?.copyWith(
+      fontSize: size,
+      fontFamily: _weChatFontFamily,
+      fontFamilyFallback: _weChatFontFallback,
+    );
+
+    return base.copyWith(
+      displayLarge: s(base.displayLarge, 32),
+      displayMedium: s(base.displayMedium, 28),
+      displaySmall: s(base.displaySmall, 24),
+      headlineLarge: s(base.headlineLarge, 22),
+      headlineMedium: s(base.headlineMedium, 20),
+      headlineSmall: s(base.headlineSmall, 18),
+      titleLarge: s(base.titleLarge, 17),
+      titleMedium: s(base.titleMedium, 16),
+      titleSmall: s(base.titleSmall, 14),
+      bodyLarge: s(base.bodyLarge, 14),
+      bodyMedium: s(base.bodyMedium, 14),
+      bodySmall: s(base.bodySmall, 12),
+      labelLarge: s(base.labelLarge, 14),
+      labelMedium: s(base.labelMedium, 12),
+      labelSmall: s(base.labelSmall, 11),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        Scaffold(
-          key: _scaffoldKey,
-          backgroundColor: _isWide
-              ? Colors.transparent
-              : Theme.of(context).scaffoldBackgroundColor,
-          appBar: _isWide
-              ? null
-              : PreferredSize(
-                  preferredSize: const Size.fromHeight(kToolbarHeight),
-                  child: Rx(
-                    () => AppBar(
-                      backgroundColor: Theme.of(context)
-                          .appBarTheme
-                          .backgroundColor,
-                      foregroundColor: Theme.of(context)
-                          .appBarTheme
-                          .foregroundColor,
-                      elevation: 0,
-                      scrolledUnderElevation: 0,
-                      title: Text(
-                        _mobileConversationOpen.value
-                            ? _mobileChatTitle()
-                            : const ['消息', '通讯录', '发现', '我'][_mobileTab.value],
-                        style: _mobileConversationOpen.value
-                            ? const TextStyle(
-                                color: Color(0xFF202124),
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
+    final theme = Theme.of(context);
+    // 整页文字统一到微信桌面端的字号 / 字体刻度（只改字号与字体，颜色仍跟随主题）
+    return Theme(
+      data: theme.copyWith(textTheme: _withWeChatTypeScale(theme.textTheme)),
+      child: Stack(
+        children: [
+          Scaffold(
+            key: _scaffoldKey,
+            backgroundColor: _isWide
+                ? Colors.transparent
+                : Theme.of(context).scaffoldBackgroundColor,
+            appBar: _isWide
+                ? null
+                : PreferredSize(
+                    preferredSize: const Size.fromHeight(kToolbarHeight),
+                    child: Rx(
+                      () => AppBar(
+                        backgroundColor: Theme.of(context)
+                            .appBarTheme
+                            .backgroundColor,
+                        foregroundColor: Theme.of(context)
+                            .appBarTheme
+                            .foregroundColor,
+                        elevation: 0,
+                        scrolledUnderElevation: 0,
+                        title: Text(
+                          _mobileConversationOpen.value
+                              ? _mobileChatTitle()
+                              : const ['消息', '通讯录', '发现', '我'][_mobileTab.value],
+                          style: _mobileConversationOpen.value
+                              ? const TextStyle(
+                                  color: Color(0xFF202124),
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w600,
+                                )
+                              : const TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                        ),
+                        leading: _mobileConversationOpen.value
+                            ? IconButton(
+                                tooltip: '返回会话列表',
+                                icon: const Icon(Icons.arrow_back),
+                                onPressed: () =>
+                                    _mobileConversationOpen.value = false,
                               )
-                            : const TextStyle(
-                                fontSize: 19,
-                                fontWeight: FontWeight.w600,
-                              ),
-                      ),
-                      leading: _mobileConversationOpen.value
-                          ? IconButton(
-                              tooltip: '返回会话列表',
-                              icon: const Icon(Icons.arrow_back),
-                              onPressed: () =>
-                                  _mobileConversationOpen.value = false,
-                            )
-                          : null,
-                      actions: [
-                        if (!_mobileConversationOpen.value &&
-                            _mobileTab.value == 0)
-                          PopupMenuButton<String>(
-                            tooltip: '更多',
-                            icon: const Icon(Icons.add_circle_outline_rounded),
-                            onSelected: (action) {
-                              if (action == 'friend') {
-                                _showAddFriendDialog();
-                              } else if (action == 'group') {
-                                _showCreateGroupDialog();
-                              } else if (action == 'refresh') {
-                                chat.requestOnlineList();
-                              }
-                            },
-                            itemBuilder: (_) => const [
-                              PopupMenuItem(
-                                value: 'friend',
-                                child: Row(
-                                  children: [
-                                    Icon(Icons.person_add_alt_1),
-                                    SizedBox(width: 12),
-                                    Text('添加朋友'),
-                                  ],
+                            : null,
+                        actions: [
+                          if (!_mobileConversationOpen.value &&
+                              _mobileTab.value == 0)
+                            PopupMenuButton<String>(
+                              tooltip: '更多',
+                              icon: const Icon(Icons.add_circle_outline_rounded),
+                              onSelected: (action) {
+                                if (action == 'friend') {
+                                  _showAddFriendDialog();
+                                } else if (action == 'group') {
+                                  _showCreateGroupDialog();
+                                } else if (action == 'refresh') {
+                                  chat.requestOnlineList();
+                                }
+                              },
+                              itemBuilder: (_) => const [
+                                PopupMenuItem(
+                                  value: 'friend',
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.person_add_alt_1),
+                                      SizedBox(width: 12),
+                                      Text('添加朋友'),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                              PopupMenuItem(
-                                value: 'group',
-                                child: Row(
-                                  children: [
-                                    Icon(Icons.groups_outlined),
-                                    SizedBox(width: 12),
-                                    Text('创建群聊'),
-                                  ],
+                                PopupMenuItem(
+                                  value: 'group',
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.groups_outlined),
+                                      SizedBox(width: 12),
+                                      Text('创建群聊'),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                              PopupMenuItem(
-                                value: 'refresh',
-                                child: Row(
-                                  children: [
-                                    Icon(Icons.refresh),
-                                    SizedBox(width: 12),
-                                    Text('刷新消息'),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        if (_mobileConversationOpen.value)
-                          Obx(() {
-                            final id = chat.selectedFriend.value;
-                            if (id == groupPeerId) {
-                              return IconButton(
-                                tooltip: '群成员',
-                                onPressed: _showPublicGroupMembers,
-                                icon: const Icon(Icons.people_outline_rounded),
-                              );
-                            }
-                            final online = chat.friends.value.any(
-                              (f) => f['user_id'] == id && f['online'] == true,
-                            );
-                            if (!online) return const SizedBox.shrink();
-                            return Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                IconButton(
-                                  tooltip: '语音通话',
-                                  onPressed: () => chat.startCall(id),
-                                  icon: const Icon(Icons.call_rounded),
-                                ),
-                                IconButton(
-                                  tooltip: '视频通话',
-                                  onPressed: () =>
-                                      chat.startCall(id, video: true),
-                                  icon: const Icon(Icons.videocam_rounded),
+                                PopupMenuItem(
+                                  value: 'refresh',
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.refresh),
+                                      SizedBox(width: 12),
+                                      Text('刷新消息'),
+                                    ],
+                                  ),
                                 ),
                               ],
-                            );
-                          }),
-                      ],
+                            ),
+                          if (_mobileConversationOpen.value)
+                            Obx(() {
+                              final id = chat.selectedFriend.value;
+                              if (id == groupPeerId) {
+                                return IconButton(
+                                  tooltip: '群成员',
+                                  onPressed: _showPublicGroupMembers,
+                                  icon: const Icon(Icons.people_outline_rounded),
+                                );
+                              }
+                              final online = chat.friends.value.any(
+                                (f) => f['user_id'] == id && f['online'] == true,
+                              );
+                              if (!online) return const SizedBox.shrink();
+                              return Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    tooltip: '语音通话',
+                                    onPressed: () => chat.startCall(id),
+                                    icon: const Icon(Icons.call_rounded),
+                                  ),
+                                  IconButton(
+                                    tooltip: '视频通话',
+                                    onPressed: () =>
+                                        chat.startCall(id, video: true),
+                                    icon: const Icon(Icons.videocam_rounded),
+                                  ),
+                                ],
+                              );
+                            }),
+                        ],
+                      ),
+                    ),
+                  ),
+            bottomNavigationBar: Rx(() {
+              if (_isWide ||
+                  !chat.loggedIn.value ||
+                  _mobileConversationOpen.value ||
+                  chat.callState.value != 'idle') {
+                return const SizedBox.shrink();
+              }
+              return Container(
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surface,
+                  border: Border(
+                    top: BorderSide(
+                      color: Theme.of(context).dividerColor,
+                      width: 0.6,
                     ),
                   ),
                 ),
-          bottomNavigationBar: Rx(() {
-            if (_isWide ||
-                !chat.loggedIn.value ||
-                _mobileConversationOpen.value ||
-                chat.callState.value != 'idle') {
-              return const SizedBox.shrink();
-            }
-            return Container(
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surface,
-                border: Border(
-                  top: BorderSide(
-                    color: Theme.of(context).dividerColor,
-                    width: 0.6,
-                  ),
+                child: BottomNavigationBar(
+                  currentIndex: _mobileTab.value,
+                  onTap: (index) {
+                    _mobileTab.value = index;
+                    _mobileConversationOpen.value = false;
+                    _mobileSearchController.clear();
+                    _mobileSearchQuery.value = '';
+                  },
+                  type: BottomNavigationBarType.fixed,
+                  backgroundColor: Theme.of(context).colorScheme.surface,
+                  elevation: 0,
+                  selectedItemColor: Theme.of(context).colorScheme.primary,
+                  unselectedItemColor: Theme.of(context)
+                      .colorScheme
+                      .onSurfaceVariant,
+                  selectedFontSize: 11,
+                  unselectedFontSize: 11,
+                  iconSize: 22,
+                  items: [
+                    const BottomNavigationBarItem(
+                      icon: Icon(Icons.chat_bubble_outline),
+                      activeIcon: Icon(Icons.chat_bubble),
+                      label: '消息',
+                    ),
+                    BottomNavigationBarItem(
+                      icon: Obx(
+                        () => _friendRequestNavIcon(
+                          Icons.people_alt_outlined,
+                          chat.pendingRequests.length,
+                        ),
+                      ),
+                      activeIcon: Obx(
+                        () => _friendRequestNavIcon(
+                          Icons.people_alt,
+                          chat.pendingRequests.length,
+                        ),
+                      ),
+                      label: '通讯录',
+                    ),
+                    const BottomNavigationBarItem(
+                      icon: Icon(Icons.explore_outlined),
+                      activeIcon: Icon(Icons.explore),
+                      label: '发现',
+                    ),
+                    const BottomNavigationBarItem(
+                      icon: Icon(Icons.person_outline),
+                      activeIcon: Icon(Icons.person),
+                      label: '我',
+                    ),
+                  ],
                 ),
-              ),
-              child: BottomNavigationBar(
-                currentIndex: _mobileTab.value,
-                onTap: (index) {
-                  _mobileTab.value = index;
-                  _mobileConversationOpen.value = false;
-                  _mobileSearchController.clear();
-                  _mobileSearchQuery.value = '';
-                },
-                type: BottomNavigationBarType.fixed,
-                backgroundColor: Theme.of(context).colorScheme.surface,
-                elevation: 0,
-                selectedItemColor: Theme.of(context).colorScheme.primary,
-                unselectedItemColor: Theme.of(context)
-                    .colorScheme
-                    .onSurfaceVariant,
-                selectedFontSize: 11,
-                unselectedFontSize: 11,
-                iconSize: 22,
-                items: [
-                  const BottomNavigationBarItem(
-                    icon: Icon(Icons.chat_bubble_outline),
-                    activeIcon: Icon(Icons.chat_bubble),
-                    label: '消息',
-                  ),
-                  BottomNavigationBarItem(
-                    icon: Obx(
-                      () => _friendRequestNavIcon(
-                        Icons.people_alt_outlined,
-                        chat.pendingRequests.length,
-                      ),
-                    ),
-                    activeIcon: Obx(
-                      () => _friendRequestNavIcon(
-                        Icons.people_alt,
-                        chat.pendingRequests.length,
-                      ),
-                    ),
-                    label: '通讯录',
-                  ),
-                  const BottomNavigationBarItem(
-                    icon: Icon(Icons.explore_outlined),
-                    activeIcon: Icon(Icons.explore),
-                    label: '发现',
-                  ),
-                  const BottomNavigationBarItem(
-                    icon: Icon(Icons.person_outline),
-                    activeIcon: Icon(Icons.person),
-                    label: '我',
-                  ),
-                ],
-              ),
-            );
-          }),
-          body: Rx(() {
-            if (_isWide) return chatView();
-            if (_mobileConversationOpen.value) return chatView();
-            switch (_mobileTab.value) {
-              case 0:
-                return _mobileMessagesPage();
-              case 1:
-                return _mobileContactsPage();
-              case 2:
-                {
-                  return _mobileDiscoverPage();
-                }
-              default:
-                return _mobileMePage();
-            }
-          }),
-        ),
-        _globalCallOverlay(),
-      ],
+              );
+            }),
+            body: Rx(() {
+              if (_isWide) return chatView();
+              if (_mobileConversationOpen.value) return chatView();
+              switch (_mobileTab.value) {
+                case 0:
+                  return _mobileMessagesPage();
+                case 1:
+                  return _mobileContactsPage();
+                case 2:
+                  {
+                    return _mobileDiscoverPage();
+                  }
+                default:
+                  return _mobileMePage();
+              }
+            }),
+          ),
+          _globalCallOverlay(),
+        ],
+      ),
     );
   }
 
@@ -953,7 +1013,7 @@ class _ChatPageState extends State<ChatPage> {
                           peer,
                           style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 22,
+                            fontSize: 20,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -1017,7 +1077,7 @@ class _ChatPageState extends State<ChatPage> {
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               color: Colors.white,
-                              fontSize: 17,
+                              fontSize: 18,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -1154,7 +1214,7 @@ class _ChatPageState extends State<ChatPage> {
                           chat.callStatus.value,
                           style: const TextStyle(
                             color: Colors.white70,
-                            fontSize: 13,
+                            fontSize: 12,
                           ),
                           textAlign: TextAlign.center,
                         ),
@@ -1377,7 +1437,7 @@ class _ChatPageState extends State<ChatPage> {
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
-                                        fontSize: 13,
+                                        fontSize: 12,
                                         color: Color(0xFF999999),
                                       ),
                                     ),
@@ -1475,7 +1535,7 @@ class _ChatPageState extends State<ChatPage> {
                   padding: EdgeInsets.fromLTRB(16, 18, 16, 8),
                   child: Text(
                     '我的好友',
-                    style: TextStyle(fontSize: 13, color: Color(0xFF888888)),
+                    style: TextStyle(fontSize: 12, color: Color(0xFF888888)),
                   ),
                 ),
                 if (friends.isEmpty)
@@ -1878,7 +1938,7 @@ class _ChatPageState extends State<ChatPage> {
         label,
         style: const TextStyle(
           color: Color(0xFF16864A),
-          fontSize: 17,
+          fontSize: 16,
           fontWeight: FontWeight.w600,
         ),
       ),
@@ -1907,7 +1967,7 @@ class _ChatPageState extends State<ChatPage> {
                 count > 99 ? '99+' : '$count',
                 style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 9,
+                  fontSize: 10,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -2086,7 +2146,7 @@ class _ChatPageState extends State<ChatPage> {
                         : '${chat.pendingRequests.length}',
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 9,
+                      fontSize: 10,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -2188,7 +2248,8 @@ class _ChatPageState extends State<ChatPage> {
                 tooltip: '群聊资料',
                 onPressed: () {
                   _desktopGroupInfoOpen.value = !_desktopGroupInfoOpen.value;
-                  if (_desktopGroupInfoOpen.value) chat.requestPublicGroupMembers();
+                  if (_desktopGroupInfoOpen.value)
+                    chat.requestPublicGroupMembers();
                 },
                 icon: const Icon(
                   Icons.more_horiz_rounded,
@@ -2357,7 +2418,7 @@ class _ChatPageState extends State<ChatPage> {
                         const SizedBox(height: 6),
                         const Text(
                           '上滑取消',
-                          style: TextStyle(color: Colors.white70, fontSize: 13),
+                          style: TextStyle(color: Colors.white70, fontSize: 12),
                         ),
                       ],
                     ],
@@ -2397,7 +2458,7 @@ class _ChatPageState extends State<ChatPage> {
                   '${chat.nickname.value}  ·  ${chat.status.value}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: isWide ? 14 : 13),
+                  style: TextStyle(fontSize: 14),
                 ),
               ),
             ],
@@ -2476,152 +2537,156 @@ class _ChatPageState extends State<ChatPage> {
       // key 随会话变化，切换聊天对象时滚动位置自动重置到底部
       return MouseRegion(
         onEnter: (_) {
-          if (_isWide && mounted)
-            _messageScrollbarHovered.value = true;
+          if (_isWide && mounted) _messageScrollbarHovered.value = true;
         },
         onExit: (_) {
-          if (_isWide && mounted)
-            _messageScrollbarHovered.value = false;
+          if (_isWide && mounted) _messageScrollbarHovered.value = false;
         },
-        child: Obx(() => Scrollbar(
-          controller: _messageScrollController,
-          thumbVisibility: _isWide && _messageScrollbarHovered.value,
-          child: ListView.builder(
+        child: Obx(
+          () => Scrollbar(
             controller: _messageScrollController,
-            key: ValueKey(friendId),
-            reverse: true,
-            padding: EdgeInsets.all(_isWide ? 16 : 12),
-            itemCount:
-                visibleMessages.length + (chat.historyHasMore.value ? 1 : 0),
-            itemBuilder: (context, index) {
-              if (index == visibleMessages.length) {
-                return Obx(() {
-                  if (!chat.historyHasMore.value)
-                    return const SizedBox.shrink();
-                  return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      child: chat.historyLoading.value
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : TextButton.icon(
-                              onPressed: chat.loadOlderHistory,
-                              icon: const Icon(Icons.history, size: 18),
-                              label: const Text('加载更早消息'),
-                            ),
-                    ),
-                  );
-                });
-              }
-              final item = visibleMessages[visibleMessages.length - 1 - index];
-              final mine = item.isMine(chat.username.value);
+            thumbVisibility: _isWide && _messageScrollbarHovered.value,
+            child: ListView.builder(
+              controller: _messageScrollController,
+              key: ValueKey(friendId),
+              reverse: true,
+              padding: EdgeInsets.all(_isWide ? 16 : 12),
+              itemCount:
+                  visibleMessages.length + (chat.historyHasMore.value ? 1 : 0),
+              itemBuilder: (context, index) {
+                if (index == visibleMessages.length) {
+                  return Obx(() {
+                    if (!chat.historyHasMore.value)
+                      return const SizedBox.shrink();
+                    return Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: chat.historyLoading.value
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : TextButton.icon(
+                                onPressed: chat.loadOlderHistory,
+                                icon: const Icon(Icons.history, size: 18),
+                                label: const Text('加载更早消息'),
+                              ),
+                      ),
+                    );
+                  });
+                }
+                final item =
+                    visibleMessages[visibleMessages.length - 1 - index];
+                final mine = item.isMine(chat.username.value);
 
-              final isGroupChat =
-                  friendId == groupPeerId || friendId.startsWith('grp_');
-              // Windows desktop uses a stable, high-contrast WeChat-like bubble palette.
-              // Other platforms retain their existing theme-driven colors.
-              final windowsDesktop = DesktopWindowTheme.isWindowsDesktop;
-              final bubbleBackground = windowsDesktop
-                  ? (mine ? const Color(0xFF95EC69) : const Color(0xFFF0F0F0))
-                  : (mine
-                        ? const Color(0xFF07C160)
-                        : (dark ? const Color(0xFF2C2C2E) : Colors.white));
-              final bubbleForeground = windowsDesktop
-                  ? const Color(0xFF1F2329)
-                  : (mine
-                        ? const Color(0xFF102015)
-                        : Theme.of(context).colorScheme.onSurface);
-              final bubble = Container(
-                constraints: BoxConstraints(maxWidth: maxBubbleW),
-                padding: EdgeInsets.all(_isWide ? 11 : 10),
-                decoration: BoxDecoration(
-                  color: bubbleBackground,
-                  borderRadius: BorderRadius.circular(_isWide ? 8 : 6),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (_isWide) ...[
-                      Text(
-                        mine ? '我' : item.from,
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: windowsDesktop
-                              ? const Color(0xFF667085)
-                              : null,
+                final isGroupChat =
+                    friendId == groupPeerId || friendId.startsWith('grp_');
+                // Windows desktop uses a stable, high-contrast WeChat-like bubble palette.
+                // Other platforms retain their existing theme-driven colors.
+                final windowsDesktop = DesktopWindowTheme.isWindowsDesktop;
+                final bubbleBackground = windowsDesktop
+                    ? (mine ? const Color(0xFF95EC69) : const Color(0xFFF0F0F0))
+                    : (mine
+                          ? const Color(0xFF07C160)
+                          : (dark ? const Color(0xFF2C2C2E) : Colors.white));
+                final bubbleForeground = windowsDesktop
+                    ? const Color(0xFF1F2329)
+                    : (mine
+                          ? const Color(0xFF102015)
+                          : Theme.of(context).colorScheme.onSurface);
+                final bubble = Container(
+                  constraints: BoxConstraints(maxWidth: maxBubbleW),
+                  padding: EdgeInsets.all(_isWide ? 11 : 10),
+                  decoration: BoxDecoration(
+                    color: bubbleBackground,
+                    borderRadius: BorderRadius.circular(_isWide ? 8 : 6),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (_isWide) ...[
+                        Text(
+                          mine ? '我' : item.from,
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                color: windowsDesktop
+                                    ? const Color(0xFF667085)
+                                    : null,
+                              ),
+                        ),
+                        const SizedBox(height: 4),
+                      ] else if (isGroupChat && !mine) ...[
+                        Text(
+                          _mobileDisplayName(item.from),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: Color(0xFF888888),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                      ],
+                      DefaultTextStyle.merge(
+                        style: TextStyle(color: bubbleForeground),
+                        child: IconTheme.merge(
+                          data: IconThemeData(color: bubbleForeground),
+                          child: MessageContent(
+                            item: item,
+                            token: chat.token.value,
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 4),
-                    ] else if (isGroupChat && !mine) ...[
-                      Text(
-                        _mobileDisplayName(item.from),
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: Color(0xFF888888),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
                     ],
-                    DefaultTextStyle.merge(
-                      style: TextStyle(color: bubbleForeground),
-                      child: IconTheme.merge(
-                        data: IconThemeData(color: bubbleForeground),
-                        child: MessageContent(
-                          item: item,
-                          token: chat.token.value,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-
-              final actionableBubble = GestureDetector(
-                onLongPress: () => _confirmDeleteMessage(item),
-                onSecondaryTap: () => _confirmDeleteMessage(item),
-                child: bubble,
-              );
-
-              if (_isWide) {
-                return Align(
-                  alignment: mine
-                      ? Alignment.centerRight
-                      : Alignment.centerLeft,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 5),
-                    child: actionableBubble,
                   ),
                 );
-              }
 
-              return Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 7,
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: mine
-                      ? MainAxisAlignment.end
-                      : MainAxisAlignment.start,
-                  children: [
-                    if (!mine) ...[
-                      _mobileChatAvatar(_mobileDisplayName(item.from)),
-                      const SizedBox(width: 8),
+                final actionableBubble = GestureDetector(
+                  onLongPress: () => _confirmDeleteMessage(item),
+                  onSecondaryTap: () => _confirmDeleteMessage(item),
+                  child: bubble,
+                );
+
+                if (_isWide) {
+                  return Align(
+                    alignment: mine
+                        ? Alignment.centerRight
+                        : Alignment.centerLeft,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 5),
+                      child: actionableBubble,
+                    ),
+                  );
+                }
+
+                return Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 7,
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: mine
+                        ? MainAxisAlignment.end
+                        : MainAxisAlignment.start,
+                    children: [
+                      if (!mine) ...[
+                        _mobileChatAvatar(_mobileDisplayName(item.from)),
+                        const SizedBox(width: 8),
+                      ],
+                      Flexible(child: actionableBubble),
+                      if (mine) ...[
+                        const SizedBox(width: 8),
+                        _mobileChatAvatar(chat.nickname.value),
+                      ],
                     ],
-                    Flexible(child: actionableBubble),
-                    if (mine) ...[
-                      const SizedBox(width: 8),
-                      _mobileChatAvatar(chat.nickname.value),
-                    ],
-                  ],
-                ),
-              );
-            },
+                  ),
+                );
+              },
+            ),
           ),
-        )),
+        ),
       );
     });
   }
@@ -3201,7 +3266,7 @@ class _ChatPageState extends State<ChatPage> {
           Expanded(
             child: Text(
               value.isEmpty ? '—' : value,
-              style: const TextStyle(fontSize: 13),
+              style: const TextStyle(fontSize: 14),
             ),
           ),
         ],
@@ -3288,125 +3353,128 @@ class _ChatPageState extends State<ChatPage> {
               onExit: (_) {
                 if (mounted) _contactsScrollbarHovered.value = false;
               },
-              child: Obx(() => Scrollbar(
-                controller: _contactsScrollController,
-                thumbVisibility: _contactsScrollbarHovered.value,
-                child: ListView(
+              child: Obx(
+                () => Scrollbar(
                   controller: _contactsScrollController,
-                  children: [
-                    ListTile(
-                      dense: true,
-                      leading: const CircleAvatar(
-                        backgroundColor: Color(0xFFFA9D3B),
-                        child: Icon(
-                          Icons.person_add_alt_1,
-                          color: Colors.white,
+                  thumbVisibility: _contactsScrollbarHovered.value,
+                  child: ListView(
+                    controller: _contactsScrollController,
+                    children: [
+                      ListTile(
+                        dense: true,
+                        leading: const CircleAvatar(
+                          backgroundColor: Color(0xFFFA9D3B),
+                          child: Icon(
+                            Icons.person_add_alt_1,
+                            color: Colors.white,
+                          ),
                         ),
+                        title: const Text(
+                          '新的朋友',
+                          style: TextStyle(color: Color(0xFF202124)),
+                        ),
+                        trailing: chat.pendingRequests.isEmpty
+                            ? const Icon(
+                                Icons.chevron_right,
+                                color: Color(0xFFBBBBBB),
+                              )
+                            : _mobileUnreadBadge(chat.pendingRequests.length),
+                        onTap: () => _desktopContactsSection.value = 'requests',
                       ),
-                      title: const Text(
-                        '新的朋友',
-                        style: TextStyle(color: Color(0xFF202124)),
+                      const Divider(height: 1, indent: 68),
+                      ListTile(
+                        dense: true,
+                        leading: const CircleAvatar(
+                          backgroundColor: Color(0xFF1485EE),
+                          child: Icon(Icons.groups, color: Colors.white),
+                        ),
+                        title: const Text(
+                          '群聊',
+                          style: TextStyle(color: Color(0xFF202124)),
+                        ),
+                        subtitle: Text(
+                          '${chat.privateGroups.length} 个群聊',
+                          style: const TextStyle(color: Color(0xFF68717D)),
+                        ),
+                        trailing: const Icon(
+                          Icons.chevron_right,
+                          color: Color(0xFFBBBBBB),
+                        ),
+                        onTap: () => _desktopContactsSection.value = 'groups',
                       ),
-                      trailing: chat.pendingRequests.isEmpty
-                          ? const Icon(
-                              Icons.chevron_right,
-                              color: Color(0xFFBBBBBB),
-                            )
-                          : _mobileUnreadBadge(chat.pendingRequests.length),
-                      onTap: () => _desktopContactsSection.value = 'requests',
-                    ),
-                    const Divider(height: 1, indent: 68),
-                    ListTile(
-                      dense: true,
-                      leading: const CircleAvatar(
-                        backgroundColor: Color(0xFF1485EE),
-                        child: Icon(Icons.groups, color: Colors.white),
-                      ),
-                      title: const Text(
-                        '群聊',
-                        style: TextStyle(color: Color(0xFF202124)),
-                      ),
-                      subtitle: Text(
-                        '${chat.privateGroups.length} 个群聊',
-                        style: const TextStyle(color: Color(0xFF68717D)),
-                      ),
-                      trailing: const Icon(
-                        Icons.chevron_right,
-                        color: Color(0xFFBBBBBB),
-                      ),
-                      onTap: () => _desktopContactsSection.value = 'groups',
-                    ),
-                    const Divider(height: 1, indent: 68),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                      child: InkWell(
-                        onTap: () => _desktopContactsSection.value = 'friends',
-                        child: const Text(
-                          '我的好友',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Color(0xFF68717D),
+                      const Divider(height: 1, indent: 68),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                        child: InkWell(
+                          onTap: () =>
+                              _desktopContactsSection.value = 'friends',
+                          child: const Text(
+                            '我的好友',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF68717D),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    if (friends.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.all(24),
-                        child: Text(
-                          '暂无匹配的好友',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: Color(0xFF999999)),
-                        ),
-                      ),
-                    ...friends.map((friend) {
-                      final id = friend['user_id'].toString();
-                      final name = (friend['nickname'] ?? id).toString();
-                      return Column(
-                        children: [
-                          ListTile(
-                            dense: true,
-                            leading: _mobileAvatar(
-                              name,
-                              avatarUrl: friend['avatar_url']?.toString(),
-                            ),
-                            title: Text(
-                              name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Color(0xFF202124),
-                              ),
-                            ),
-                            subtitle: Text(
-                              id,
-                              style: const TextStyle(
-                                fontSize: 11,
-                                color: Color(0xFF68717D),
-                              ),
-                            ),
-                            trailing: Icon(
-                              Icons.circle,
-                              size: 8,
-                              color: friend['online'] == true
-                                  ? const Color(0xFF07C160)
-                                  : const Color(0xFFCCCCCC),
-                            ),
-                            selected: _desktopContactProfileId.value == id,
-                            onTap: () {
-                              _desktopContactsSection.value = 'friends';
-                              _desktopContactProfileId.value = id;
-                              _mobileSearchQuery.value = '';
-                              _mobileSearchController.clear();
-                            },
+                      if (friends.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.all(24),
+                          child: Text(
+                            '暂无匹配的好友',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: Color(0xFF999999)),
                           ),
-                          const Divider(height: 1, indent: 68),
-                        ],
-                      );
-                    }),
-                  ],
+                        ),
+                      ...friends.map((friend) {
+                        final id = friend['user_id'].toString();
+                        final name = (friend['nickname'] ?? id).toString();
+                        return Column(
+                          children: [
+                            ListTile(
+                              dense: true,
+                              leading: _mobileAvatar(
+                                name,
+                                avatarUrl: friend['avatar_url']?.toString(),
+                              ),
+                              title: Text(
+                                name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Color(0xFF202124),
+                                ),
+                              ),
+                              subtitle: Text(
+                                id,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: Color(0xFF68717D),
+                                ),
+                              ),
+                              trailing: Icon(
+                                Icons.circle,
+                                size: 8,
+                                color: friend['online'] == true
+                                    ? const Color(0xFF07C160)
+                                    : const Color(0xFFCCCCCC),
+                              ),
+                              selected: _desktopContactProfileId.value == id,
+                              onTap: () {
+                                _desktopContactsSection.value = 'friends';
+                                _desktopContactProfileId.value = id;
+                                _mobileSearchQuery.value = '';
+                                _mobileSearchController.clear();
+                              },
+                            ),
+                            const Divider(height: 1, indent: 68),
+                          ],
+                        );
+                      }),
+                    ],
+                  ),
                 ),
-              )),
+              ),
             );
           }),
         ),
@@ -3441,7 +3509,7 @@ class _ChatPageState extends State<ChatPage> {
                             '新的朋友',
                             style: TextStyle(
                               fontSize: 18,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
@@ -3533,16 +3601,44 @@ class _ChatPageState extends State<ChatPage> {
     );
   }
 
+  /// 右侧内容区底色（Windows 用会话区底色，其它平台用 scaffold 底色）。
+  Color get _desktopContentBackground => DesktopWindowTheme.isWindowsDesktop
+      ? DesktopWindowTheme.conversationContentColor
+      : Theme.of(context).scaffoldBackgroundColor;
+
+  /// 内容区主文字色：按实际底色的明暗取，白/浅底给近黑，深底给浅灰。
+  Color get _onDesktopContent =>
+      ThemeData.estimateBrightnessForColor(_desktopContentBackground) ==
+          Brightness.dark
+      ? const Color(0xFFEDEDED)
+      : const Color(0xFF191919);
+
+  /// 内容区次要文字色（对应微信的 #7F7F7F 灰）。
+  Color get _onDesktopContentSecondary =>
+      ThemeData.estimateBrightnessForColor(_desktopContentBackground) ==
+          Brightness.dark
+      ? const Color(0xFF9A9A9A)
+      : const Color(0xFF7F7F7F);
+
+  /// 内容区分割线 / 描边色。
+  Color get _onDesktopContentDivider =>
+      ThemeData.estimateBrightnessForColor(_desktopContentBackground) ==
+          Brightness.dark
+      ? const Color(0xFF3A3A3A)
+      : const Color(0xFFEDEDED);
+
   /// 微信式好友资料页：选择好友后先展示资料，再由用户决定发消息或通话。
   Widget _desktopContactsCollection(
     String title,
     List<Widget> items,
     String empty,
   ) {
+    final background = _desktopContentBackground;
+    final titleColor = _onDesktopContent;
+    final emptyColor = _onDesktopContentSecondary;
+
     return Container(
-      color: DesktopWindowTheme.isWindowsDesktop
-          ? DesktopWindowTheme.conversationContentColor
-          : Theme.of(context).scaffoldBackgroundColor,
+      color: background,
       alignment: Alignment.topCenter,
       child: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 56),
@@ -3555,16 +3651,28 @@ class _ChatPageState extends State<ChatPage> {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
-                      fontSize: 22,
+                    style: TextStyle(
+                      fontFamilyFallback: _weChatFontFallback,
+                      fontSize: 16,
                       fontWeight: FontWeight.w600,
+                      height: 1.4,
+                      color: titleColor,
                     ),
                   ),
                   const Divider(height: 32),
                   if (items.isEmpty)
                     Padding(
                       padding: const EdgeInsets.all(24),
-                      child: Text(empty, textAlign: TextAlign.center),
+                      child: Text(
+                        empty,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontFamilyFallback: _weChatFontFallback,
+                          fontSize: 14,
+                          height: 1.4,
+                          color: emptyColor,
+                        ),
+                      ),
                     )
                   else
                     ...items,
@@ -3582,12 +3690,22 @@ class _ChatPageState extends State<ChatPage> {
     required String description,
     required VoidCallback onEnter,
   }) {
+    // 卡片底色保持白色，文字按“底色明暗”取色：白底就是微信那种近黑字；
+    // 以后把底色换成深色，也会自动转成浅色字，不会白字压白底。
+    final cardColor = Colors.white;
+    final darkCard =
+        ThemeData.estimateBrightnessForColor(cardColor) == Brightness.dark;
+    final onCard =
+        darkCard ? const Color(0xFFEDEDED) : const Color(0xFF191919);
+    final onCardSecondary =
+        darkCard ? const Color(0xFF9A9A9A) : const Color(0xFF7F7F7F);
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: cardColor,
           borderRadius: BorderRadius.circular(8),
         ),
         child: Row(
@@ -3602,15 +3720,23 @@ class _ChatPageState extends State<ChatPage> {
                     name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 16,
+                    style: TextStyle(
+                      fontFamilyFallback: _weChatFontFallback,
+                      fontSize: 15,
                       fontWeight: FontWeight.w500,
+                      height: 1.4,
+                      color: onCard,
                     ),
                   ),
                   const SizedBox(height: 5),
                   Text(
                     description,
-                    style: const TextStyle(color: Color(0xFF888888)),
+                    style: TextStyle(
+                      fontFamilyFallback: _weChatFontFallback,
+                      fontSize: 12,
+                      height: 1.4,
+                      color: onCardSecondary,
+                    ),
                   ),
                 ],
               ),
@@ -3618,9 +3744,22 @@ class _ChatPageState extends State<ChatPage> {
             FilledButton(
               style: FilledButton.styleFrom(
                 backgroundColor: const Color(0xFF07C160),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 12,
+                ),
               ),
               onPressed: onEnter,
-              child: const Text('进入群聊'),
+              child: Text(
+                '进入群聊',
+                style: TextStyle(
+                  fontFamilyFallback: _weChatFontFallback,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: Colors.white,
+                ),
+              ),
             ),
           ],
         ),
@@ -3639,17 +3778,50 @@ class _ChatPageState extends State<ChatPage> {
             final name = (request['nickname'] ?? id).toString();
             return ListTile(
               leading: _mobileAvatar(name),
-              title: Text(name),
-              subtitle: Text(id),
+              title: Text(
+                name,
+                style: TextStyle(
+                  fontFamilyFallback: _weChatFontFallback,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  height: 1.4,
+                  color: _onDesktopContent,
+                ),
+              ),
+              subtitle: Text(
+                id,
+                style: TextStyle(
+                  fontFamilyFallback: _weChatFontFallback,
+                  fontSize: 12,
+                  height: 1.4,
+                  color: _onDesktopContentSecondary,
+                ),
+              ),
               trailing: Wrap(
                 children: [
                   TextButton(
                     onPressed: () => chat.acceptFriendRequest(id),
-                    child: const Text('接受'),
+                    child: Text(
+                      '接受',
+                      style: TextStyle(
+                        fontFamilyFallback: _weChatFontFallback,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        color: const Color(0xFF07C160),
+                      ),
+                    ),
                   ),
                   TextButton(
                     onPressed: () => chat.rejectFriendRequest(id),
-                    child: const Text('拒绝'),
+                    child: Text(
+                      '拒绝',
+                      style: TextStyle(
+                        fontFamilyFallback: _weChatFontFallback,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        color: _onDesktopContentSecondary,
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -3682,10 +3854,15 @@ class _ChatPageState extends State<ChatPage> {
         ], '暂无群聊');
       final id = _desktopContactProfileId.value;
       if (id == null || id.isEmpty) {
-        return const Center(
+        return Center(
           child: Text(
             '选择一个联系人查看资料',
-            style: TextStyle(color: Color(0xFF999999), fontSize: 15),
+            style: TextStyle(
+              fontFamilyFallback: _weChatFontFallback,
+              fontSize: 14,
+              height: 1.4,
+              color: _onDesktopContentSecondary,
+            ),
           ),
         );
       }
@@ -3694,10 +3871,15 @@ class _ChatPageState extends State<ChatPage> {
         (friend) => friend['user_id'].toString() == id,
       );
       if (matches.isEmpty) {
-        return const Center(
+        return Center(
           child: Text(
             '该好友资料暂不可用',
-            style: TextStyle(color: Color(0xFF999999), fontSize: 15),
+            style: TextStyle(
+              fontFamilyFallback: _weChatFontFallback,
+              fontSize: 14,
+              height: 1.4,
+              color: _onDesktopContentSecondary,
+            ),
           ),
         );
       }
@@ -3707,164 +3889,190 @@ class _ChatPageState extends State<ChatPage> {
       final online = friend['online'] == true;
 
       return Container(
-        color: Colors.white,
+        color: _desktopContentBackground,
         alignment: Alignment.topCenter,
         child: MouseRegion(
           onEnter: (_) {
             if (mounted) _contactProfileScrollbarHovered.value = true;
           },
           onExit: (_) {
-            if (mounted)
-              _contactProfileScrollbarHovered.value = false;
+            if (mounted) _contactProfileScrollbarHovered.value = false;
           },
-          child: Obx(() => Scrollbar(
-            controller: _contactProfileScrollController,
-            thumbVisibility: _contactProfileScrollbarHovered.value,
-            child: SingleChildScrollView(
+          child: Obx(
+            () => Scrollbar(
               controller: _contactProfileScrollController,
-              padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 56),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 560),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _mobileAvatar(
-                          name,
-                          radius: 42,
-                          avatarUrl: friend['avatar_url']?.toString(),
-                        ),
-                        const SizedBox(width: 22),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                name,
-                                style: const TextStyle(
-                                  fontSize: 23,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF191919),
-                                ),
-                              ),
-                              const SizedBox(height: 10),
-                              Text(
-                                'GroupIM ID：$id',
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  color: Color(0xFF777777),
-                                ),
-                              ),
-                              const SizedBox(height: 9),
-                              Row(
-                                children: [
-                                  Icon(
-                                    Icons.circle,
-                                    size: 9,
-                                    color: online
-                                        ? const Color(0xFF07C160)
-                                        : const Color(0xFFBDBDBD),
+              thumbVisibility: _contactProfileScrollbarHovered.value,
+              child: SingleChildScrollView(
+                controller: _contactProfileScrollController,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 32,
+                  vertical: 56,
+                ),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 560),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _mobileAvatar(
+                            name,
+                            radius: 42,
+                            avatarUrl: friend['avatar_url']?.toString(),
+                          ),
+                          const SizedBox(width: 22),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  name,
+                                  style: TextStyle(
+                                    fontFamilyFallback: _weChatFontFallback,
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w600,
+                                    height: 1.25,
+                                    color: _onDesktopContent,
                                   ),
-                                  const SizedBox(width: 7),
-                                  Text(
-                                    online ? '在线' : '离线',
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      color: Color(0xFF777777),
+                                ),
+                                const SizedBox(height: 10),
+                                Text(
+                                  'GroupIM ID：$id',
+                                  style: TextStyle(
+                                    fontFamilyFallback: _weChatFontFallback,
+                                    fontSize: 14,
+                                    height: 1.4,
+                                    color: _onDesktopContentSecondary,
+                                  ),
+                                ),
+                                const SizedBox(height: 9),
+                                Row(
+                                  children: [
+                                    Icon(
+                                      Icons.circle,
+                                      size: 9,
+                                      color: online
+                                          ? const Color(0xFF07C160)
+                                          : _onDesktopContentSecondary,
                                     ),
-                                  ),
-                                ],
+                                    const SizedBox(width: 7),
+                                    Text(
+                                      online ? '在线' : '离线',
+                                      style: TextStyle(
+                                        fontFamilyFallback: _weChatFontFallback,
+                                        fontSize: 12,
+                                        height: 1.4,
+                                        color: _onDesktopContentSecondary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 34),
+                      Divider(color: _onDesktopContentDivider),
+                      const SizedBox(height: 18),
+                      Text(
+                        '个人信息',
+                        style: TextStyle(
+                          fontFamilyFallback: _weChatFontFallback,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color: _onDesktopContentSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      _desktopProfileInfoRow('昵称', name),
+                      _desktopProfileInfoRow('GroupIM ID', id),
+                      _desktopProfileInfoRow('状态', online ? '在线' : '离线'),
+                      if ((friend['gender'] ?? '').toString().isNotEmpty)
+                        _desktopProfileInfoRow(
+                          '性别',
+                          friend['gender'].toString(),
+                        ),
+                      if ((friend['region'] ?? '').toString().isNotEmpty)
+                        _desktopProfileInfoRow(
+                          '地区',
+                          friend['region'].toString(),
+                        ),
+                      if ((friend['signature'] ?? '').toString().isNotEmpty)
+                        _desktopProfileInfoRow(
+                          '个性签名',
+                          friend['signature'].toString(),
+                        ),
+                      const SizedBox(height: 42),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xFF07C160),
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 24,
+                                vertical: 14,
                               ),
-                            ],
+                            ),
+                            onPressed: () {
+                              chat.selectFriend(id);
+                              _desktopTab.value = 0;
+                            },
+                            icon: const Icon(
+                              Icons.chat_bubble_outline,
+                              size: 19,
+                            ),
+                            label: const Text('发信息'),
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 34),
-                    const Divider(color: Color(0xFFEDEDED)),
-                    const SizedBox(height: 18),
-                    const Text(
-                      '个人信息',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: Color(0xFF888888),
-                        fontWeight: FontWeight.w500,
+                          const SizedBox(width: 14),
+                          OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: _onDesktopContent,
+                              disabledForegroundColor:
+                                  _onDesktopContentSecondary,
+                              side: BorderSide(
+                                color: _onDesktopContentDivider,
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                                vertical: 14,
+                              ),
+                            ),
+                            onPressed: online ? () => chat.startCall(id) : null,
+                            icon: const Icon(Icons.call_outlined, size: 19),
+                            label: const Text('语音通话'),
+                          ),
+                          const SizedBox(width: 14),
+                          OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: _onDesktopContent,
+                              disabledForegroundColor:
+                                  _onDesktopContentSecondary,
+                              side: BorderSide(
+                                color: _onDesktopContentDivider,
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                                vertical: 14,
+                              ),
+                            ),
+                            onPressed: online
+                                ? () => chat.startCall(id, video: true)
+                                : null,
+                            icon: const Icon(Icons.videocam_outlined, size: 19),
+                            label: const Text('视频通话'),
+                          ),
+                        ],
                       ),
-                    ),
-                    const SizedBox(height: 18),
-                    _desktopProfileInfoRow('昵称', name),
-                    _desktopProfileInfoRow('GroupIM ID', id),
-                    _desktopProfileInfoRow('状态', online ? '在线' : '离线'),
-                    if ((friend['gender'] ?? '').toString().isNotEmpty)
-                      _desktopProfileInfoRow('性别', friend['gender'].toString()),
-                    if ((friend['region'] ?? '').toString().isNotEmpty)
-                      _desktopProfileInfoRow('地区', friend['region'].toString()),
-                    if ((friend['signature'] ?? '').toString().isNotEmpty)
-                      _desktopProfileInfoRow(
-                        '个性签名',
-                        friend['signature'].toString(),
-                      ),
-                    const SizedBox(height: 42),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFF07C160),
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 24,
-                              vertical: 14,
-                            ),
-                          ),
-                          onPressed: () {
-                            chat.selectFriend(id);
-                            _desktopTab.value = 0;
-                          },
-                          icon: const Icon(Icons.chat_bubble_outline, size: 19),
-                          label: const Text('发信息'),
-                        ),
-                        const SizedBox(width: 14),
-                        OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: online
-                                ? const Color(0xFF333333)
-                                : const Color(0xFFAAAAAA),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 20,
-                              vertical: 14,
-                            ),
-                          ),
-                          onPressed: online ? () => chat.startCall(id) : null,
-                          icon: const Icon(Icons.call_outlined, size: 19),
-                          label: const Text('语音通话'),
-                        ),
-                        const SizedBox(width: 14),
-                        OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: online
-                                ? const Color(0xFF333333)
-                                : const Color(0xFFAAAAAA),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 20,
-                              vertical: 14,
-                            ),
-                          ),
-                          onPressed: online
-                              ? () => chat.startCall(id, video: true)
-                              : null,
-                          icon: const Icon(Icons.videocam_outlined, size: 19),
-                          label: const Text('视频通话'),
-                        ),
-                      ],
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
-          )),
+          ),
         ),
       );
     });
@@ -3879,13 +4087,23 @@ class _ChatPageState extends State<ChatPage> {
             width: 120,
             child: Text(
               label,
-              style: const TextStyle(fontSize: 14, color: Color(0xFF888888)),
+              style: TextStyle(
+                fontFamilyFallback: _weChatFontFallback,
+                fontSize: 12,
+                height: 1.4,
+                color: _onDesktopContentSecondary,
+              ),
             ),
           ),
           Expanded(
             child: Text(
               value,
-              style: const TextStyle(fontSize: 14, color: Color(0xFF333333)),
+              style: TextStyle(
+                fontFamilyFallback: _weChatFontFallback,
+                fontSize: 14,
+                height: 1.4,
+                color: _onDesktopContent,
+              ),
             ),
           ),
         ],
@@ -3905,223 +4123,225 @@ class _ChatPageState extends State<ChatPage> {
 
             return MouseRegion(
               onEnter: (_) {
-                if (mounted)
-                  _conversationScrollbarHovered.value = true;
+                if (mounted) _conversationScrollbarHovered.value = true;
               },
               onExit: (_) {
-                if (mounted)
-                  _conversationScrollbarHovered.value = false;
+                if (mounted) _conversationScrollbarHovered.value = false;
               },
-              child: Obx(() => Scrollbar(
-                controller: _conversationScrollController,
-                thumbVisibility: _conversationScrollbarHovered.value,
-                child: ListView(
+              child: Obx(
+                () => Scrollbar(
                   controller: _conversationScrollController,
-                  children: [
-                    // 公共群聊
-                    _chatTargetTile(
-                      context: context,
-                      selected: groupSelected,
-                      title: '公共群聊',
-                      subtitleWidget: const Text(
-                        '所有在线用户可见',
-                        style: TextStyle(fontSize: 12),
-                      ),
-                      leading: CircleAvatar(
-                        radius: 18,
-                        backgroundColor: Theme.of(context)
-                            .colorScheme
-                            .primaryContainer,
-                        child: const Icon(Icons.groups, size: 20),
-                      ),
-                      unreadCount: 0,
-                      onTap: () => _selectAndClose(chat.selectGroup),
-                    ),
-                    const Divider(height: 1),
-                    if (chat.groupInvites.isNotEmpty) ...[
-                      const Padding(
-                        padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
-                        child: Text(
-                          '群组邀请',
-                          style: TextStyle(fontWeight: FontWeight.bold),
+                  thumbVisibility: _conversationScrollbarHovered.value,
+                  child: ListView(
+                    controller: _conversationScrollController,
+                    children: [
+                      // 公共群聊
+                      _chatTargetTile(
+                        context: context,
+                        selected: groupSelected,
+                        title: '公共群聊',
+                        subtitleWidget: const Text(
+                          '所有在线用户可见',
+                          style: TextStyle(fontSize: 12),
                         ),
+                        leading: CircleAvatar(
+                          radius: 18,
+                          backgroundColor: Theme.of(context)
+                              .colorScheme
+                              .primaryContainer,
+                          child: const Icon(Icons.groups, size: 20),
+                        ),
+                        unreadCount: 0,
+                        onTap: () => _selectAndClose(chat.selectGroup),
                       ),
-                      ...chat.groupInvites.map((invite) {
-                        final id = invite['group_id'].toString();
-                        final name = (invite['name'] ?? id).toString();
-                        final from = (invite['from_id'] ?? '').toString();
-                        return ListTile(
-                          dense: true,
-                          leading: const Icon(Icons.mark_email_unread_outlined),
-                          title: Text(name),
-                          subtitle: Text('邀请人：$from'),
-                          trailing: IconButton(
-                            tooltip: '接受邀请',
-                            onPressed: () => chat.acceptGroupInvite(id),
-                            icon: const Icon(Icons.check_circle_outline),
-                          ),
-                        );
-                      }),
                       const Divider(height: 1),
-                    ],
-                    if (chat.privateGroups.isNotEmpty) ...[
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
-                        child: Row(
-                          children: [
-                            const Expanded(
-                              child: Text(
-                                '我的私有群组',
-                                style: TextStyle(fontWeight: FontWeight.bold),
-                              ),
-                            ),
-                            IconButton(
-                              tooltip: '刷新群组',
-                              onPressed: chat.requestPrivateGroups,
-                              icon: const Icon(Icons.refresh, size: 18),
-                            ),
-                          ],
+                      if (chat.groupInvites.isNotEmpty) ...[
+                        const Padding(
+                          padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
+                          child: Text(
+                            '群组邀请',
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
                         ),
-                      ),
-                      ...chat.privateGroups.map((group) {
-                        final id = group['group_id'].toString();
-                        final name = (group['name'] ?? id).toString();
-                        final owner = (group['owner_id'] ?? '').toString();
-                        final selected = selectedId == id;
-                        return ListTile(
-                          dense: true,
-                          selected: selected,
-                          leading: CircleAvatar(
-                            radius: 18,
-                            child: const Icon(
-                              Icons.groups_2_outlined,
-                              size: 19,
+                        ...chat.groupInvites.map((invite) {
+                          final id = invite['group_id'].toString();
+                          final name = (invite['name'] ?? id).toString();
+                          final from = (invite['from_id'] ?? '').toString();
+                          return ListTile(
+                            dense: true,
+                            leading: const Icon(
+                              Icons.mark_email_unread_outlined,
                             ),
-                          ),
-                          title: Text(
-                            name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          subtitle: Text(
-                            owner == chat.username.value ? '群主' : '私有群组',
-                          ),
-                          onTap: () =>
-                              _selectAndClose(() => chat.selectFriend(id)),
-                          trailing: PopupMenuButton<String>(
-                            tooltip: '群组操作',
-                            onSelected: (action) {
-                              if (action == 'invite') {
-                                _showInviteToGroupDialog(id);
-                              } else if (action == 'members') {
-                                _showGroupMembersDialog(id);
-                              } else if (action == 'leave') {
-                                chat.leavePrivateGroup(id);
-                              }
-                            },
-                            itemBuilder: (_) => const [
-                              PopupMenuItem(
-                                value: 'members',
-                                child: Text('成员与权限'),
-                              ),
-                              PopupMenuItem(
-                                value: 'invite',
-                                child: Text('邀请成员'),
-                              ),
-                              PopupMenuItem(
-                                value: 'leave',
-                                child: Text('退出群组'),
-                              ),
-                            ],
-                          ),
-                        );
-                      }),
-                      const Divider(height: 1),
-                    ],
-                    if (visibleFriends.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.all(20),
-                        child: Text(
-                          '暂无好友\n通过右上角添加好友，好友通过申请后会显示在这里',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: Colors.grey, height: 1.6),
-                        ),
-                      )
-                    else
-                      ...visibleFriends.map((friend) {
-                        final id = friend['user_id'].toString();
-                        final name = (friend['nickname'] ?? id).toString();
-                        final isOnline = friend['online'] == true;
-                        final selected = selectedId == id;
-                        final count = unreadMap[id] ?? 0;
-
-                        return _chatTargetTile(
-                          context: context,
-                          selected: selected,
-                          title: name,
-                          subtitleWidget: Row(
+                            title: Text(name),
+                            subtitle: Text('邀请人：$from'),
+                            trailing: IconButton(
+                              tooltip: '接受邀请',
+                              onPressed: () => chat.acceptGroupInvite(id),
+                              icon: const Icon(Icons.check_circle_outline),
+                            ),
+                          );
+                        }),
+                        const Divider(height: 1),
+                      ],
+                      if (chat.privateGroups.isNotEmpty) ...[
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
+                          child: Row(
                             children: [
-                              Icon(
-                                Icons.circle,
-                                size: 8,
-                                color: isOnline
-                                    ? const Color(0xFF07C160)
-                                    : const Color(0xFFB8BEC8),
-                              ),
-                              const SizedBox(width: 5),
-                              Text(
-                                isOnline ? '在线' : '离线',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: selected
-                                      ? Colors.white70
-                                      : const Color(0xFF68717D),
+                              const Expanded(
+                                child: Text(
+                                  '我的私有群组',
+                                  style: TextStyle(fontWeight: FontWeight.bold),
                                 ),
                               ),
-                            ],
-                          ),
-                          leading: CircleAvatar(
-                            radius: 18,
-                            child: Text(name.isNotEmpty ? name[0] : '?'),
-                          ),
-                          unreadCount: count,
-                          onTap: () =>
-                              _selectAndClose(() => chat.selectFriend(id)),
-                          trailing: PopupMenuButton<String>(
-                            tooltip: '会话操作',
-                            // iconColor: Theme.of(context)
-                            //     .colorScheme
-                            //     .onSurfaceVariant,
-                            iconColor: Colors.black,
-
-                            iconSize: 20,
-                            onSelected: (action) async {
-                              if (action == 'hide') {
-                                final confirmed = await LayerX.confirm(
-                                  '将从消息列表中移除与“$name”的会话。好友仍保留在通讯录中，不会解除好友关系。',
-                                  context: context,
-                                  title: '从消息列表移除？',
-                                  yesText: '移除',
-                                  noText: '取消',
-                                  barrierDismissible: true,
-                                );
-                                if (confirmed == true) {
-                                  await chat.hideConversationLocally(id);
-                                }
-                              }
-                            },
-                            itemBuilder: (_) => const [
-                              PopupMenuItem(
-                                value: 'hide',
-                                child: Text('从消息列表移除'),
+                              IconButton(
+                                tooltip: '刷新群组',
+                                onPressed: chat.requestPrivateGroups,
+                                icon: const Icon(Icons.refresh, size: 18),
                               ),
                             ],
                           ),
-                        );
-                      }),
-                  ],
+                        ),
+                        ...chat.privateGroups.map((group) {
+                          final id = group['group_id'].toString();
+                          final name = (group['name'] ?? id).toString();
+                          final owner = (group['owner_id'] ?? '').toString();
+                          final selected = selectedId == id;
+                          return ListTile(
+                            dense: true,
+                            selected: selected,
+                            leading: CircleAvatar(
+                              radius: 18,
+                              child: const Icon(
+                                Icons.groups_2_outlined,
+                                size: 19,
+                              ),
+                            ),
+                            title: Text(
+                              name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            subtitle: Text(
+                              owner == chat.username.value ? '群主' : '私有群组',
+                            ),
+                            onTap: () =>
+                                _selectAndClose(() => chat.selectFriend(id)),
+                            trailing: PopupMenuButton<String>(
+                              tooltip: '群组操作',
+                              onSelected: (action) {
+                                if (action == 'invite') {
+                                  _showInviteToGroupDialog(id);
+                                } else if (action == 'members') {
+                                  _showGroupMembersDialog(id);
+                                } else if (action == 'leave') {
+                                  chat.leavePrivateGroup(id);
+                                }
+                              },
+                              itemBuilder: (_) => const [
+                                PopupMenuItem(
+                                  value: 'members',
+                                  child: Text('成员与权限'),
+                                ),
+                                PopupMenuItem(
+                                  value: 'invite',
+                                  child: Text('邀请成员'),
+                                ),
+                                PopupMenuItem(
+                                  value: 'leave',
+                                  child: Text('退出群组'),
+                                ),
+                              ],
+                            ),
+                          );
+                        }),
+                        const Divider(height: 1),
+                      ],
+                      if (visibleFriends.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.all(20),
+                          child: Text(
+                            '暂无好友\n通过右上角添加好友，好友通过申请后会显示在这里',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: Colors.grey, height: 1.6),
+                          ),
+                        )
+                      else
+                        ...visibleFriends.map((friend) {
+                          final id = friend['user_id'].toString();
+                          final name = (friend['nickname'] ?? id).toString();
+                          final isOnline = friend['online'] == true;
+                          final selected = selectedId == id;
+                          final count = unreadMap[id] ?? 0;
+
+                          return _chatTargetTile(
+                            context: context,
+                            selected: selected,
+                            title: name,
+                            subtitleWidget: Row(
+                              children: [
+                                Icon(
+                                  Icons.circle,
+                                  size: 8,
+                                  color: isOnline
+                                      ? const Color(0xFF07C160)
+                                      : const Color(0xFFB8BEC8),
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  isOnline ? '在线' : '离线',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: selected
+                                        ? Colors.white70
+                                        : const Color(0xFF68717D),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            leading: CircleAvatar(
+                              radius: 18,
+                              child: Text(name.isNotEmpty ? name[0] : '?'),
+                            ),
+                            unreadCount: count,
+                            onTap: () =>
+                                _selectAndClose(() => chat.selectFriend(id)),
+                            trailing: PopupMenuButton<String>(
+                              tooltip: '会话操作',
+                              // iconColor: Theme.of(context)
+                              //     .colorScheme
+                              //     .onSurfaceVariant,
+                              iconColor: Colors.black,
+
+                              iconSize: 20,
+                              onSelected: (action) async {
+                                if (action == 'hide') {
+                                  final confirmed = await LayerX.confirm(
+                                    '将从消息列表中移除与“$name”的会话。好友仍保留在通讯录中，不会解除好友关系。',
+                                    context: context,
+                                    title: '从消息列表移除？',
+                                    yesText: '移除',
+                                    noText: '取消',
+                                    barrierDismissible: true,
+                                  );
+                                  if (confirmed == true) {
+                                    await chat.hideConversationLocally(id);
+                                  }
+                                }
+                              },
+                              itemBuilder: (_) => const [
+                                PopupMenuItem(
+                                  value: 'hide',
+                                  child: Text('从消息列表移除'),
+                                ),
+                              ],
+                            ),
+                          );
+                        }),
+                    ],
+                  ),
                 ),
-              )),
+              ),
             );
           }),
         ),
@@ -4188,8 +4408,8 @@ class _ChatPageState extends State<ChatPage> {
             final relation = result?['relation'];
             return Material(
               color: DesktopWindowTheme.isWindowsDesktop
-                    ? DesktopWindowTheme.conversationContentColor
-                    : Theme.of(context).dialogBackgroundColor,
+                  ? DesktopWindowTheme.conversationContentColor
+                  : Theme.of(context).dialogBackgroundColor,
               borderRadius: BorderRadius.circular(16),
               clipBehavior: Clip.antiAlias,
               child: ConstrainedBox(
@@ -4302,8 +4522,8 @@ class _ChatPageState extends State<ChatPage> {
       Builder(
         builder: (dialogContext) => Material(
           color: DesktopWindowTheme.isWindowsDesktop
-                    ? DesktopWindowTheme.conversationContentColor
-                    : Theme.of(context).dialogBackgroundColor,
+              ? DesktopWindowTheme.conversationContentColor
+              : Theme.of(context).dialogBackgroundColor,
           borderRadius: BorderRadius.circular(16),
           clipBehavior: Clip.antiAlias,
           child: ConstrainedBox(
@@ -4487,7 +4707,7 @@ class _ChatPageState extends State<ChatPage> {
                 child: Text(_desktopGroupMembersExpanded.value ? '收起' : '查看更多'),
               ),
             const Divider(height: 32),
-            const Text('群聊名称', style: TextStyle(fontSize: 13)),
+            const Text('群聊名称', style: TextStyle(fontSize: 14)),
             const SizedBox(height: 8),
             ListTile(
               dense: true,
@@ -4497,7 +4717,7 @@ class _ChatPageState extends State<ChatPage> {
               onTap: () => _editPublicGroupField(false),
             ),
             const Divider(height: 32),
-            const Text('群公告', style: TextStyle(fontSize: 13)),
+            const Text('群公告', style: TextStyle(fontSize: 14)),
             const SizedBox(height: 8),
             ListTile(
               dense: true,
@@ -4666,8 +4886,8 @@ class _ChatPageState extends State<ChatPage> {
       Builder(
         builder: (dialogContext) => Material(
           color: DesktopWindowTheme.isWindowsDesktop
-                    ? DesktopWindowTheme.conversationContentColor
-                    : Theme.of(context).dialogBackgroundColor,
+              ? DesktopWindowTheme.conversationContentColor
+              : Theme.of(context).dialogBackgroundColor,
           borderRadius: BorderRadius.circular(16),
           clipBehavior: Clip.antiAlias,
           child: ConstrainedBox(
@@ -5396,3 +5616,4 @@ class _VoiceBubbleState extends State<VoiceBubble> {
     );
   }
 }
+//（注：内容由AI生成）
