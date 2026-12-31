@@ -5543,7 +5543,7 @@ class _ChatPageState extends State<ChatPage> {
                     );
                     final isOwner =
                         group['owner_id'] == chat.username.value;
-                    final isAdmin = chat.groupMemberRows.any(
+                    final isAdmin = chat.groupMemberRows.value.any(
                       (member) =>
                           member['user_id'] == chat.username.value &&
                           member['role'] == 'admin',
