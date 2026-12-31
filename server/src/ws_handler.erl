@@ -341,11 +341,15 @@ handle_msg(#{<<"type">> := <<"group_rename">>,
                     lists:foreach(
                         fun(Member) ->
                             MemberId = maps:get(user_id, Member),
-                            _ = chat_registry:send_to(MemberId, #{
-                                <<"type">> => <<"group_renamed">>,
-                                <<"group_id">> => GroupId,
-                                <<"name">> => Name
-                            })
+                            case MemberId =:= ActorId of
+                                true -> ok;
+                                false ->
+                                    _ = chat_registry:send_to(MemberId, #{
+                                        <<"type">> => <<"group_renamed">>,
+                                        <<"group_id">> => GroupId,
+                                        <<"name">> => Name
+                                    })
+                            end
                         end, Members);
                 _ -> ok
             end,
