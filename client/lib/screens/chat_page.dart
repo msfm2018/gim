@@ -75,6 +75,8 @@ class _ChatPageState extends State<ChatPage> {
   final messageController = TextEditingController();
   final _mobileSearchController = TextEditingController();
   final _mobileSearchQuery = ''.rx;
+  final _desktopConversationSearchController = TextEditingController();
+  final _desktopConversationSearchQuery = ''.rx;
   final voiceMode = false.rx; // true：显示“按住 说话”
   final _mobileTab = 0.rx;
   final _desktopTab = 0.rx; // 0：消息，1：通讯录
@@ -179,6 +181,7 @@ class _ChatPageState extends State<ChatPage> {
     _callBackgroundChannel.setMethodCallHandler(null);
     _iosCallPipChannel.setMethodCallHandler(null);
     _mobileSearchQuery.dispose();
+    _desktopConversationSearchQuery.dispose();
     voiceMode.dispose();
     _mobileTab.dispose();
     _desktopTab.dispose();
@@ -196,6 +199,7 @@ class _ChatPageState extends State<ChatPage> {
     _contactsScrollbarHovered.dispose();
     messageController.dispose();
     _mobileSearchController.dispose();
+    _desktopConversationSearchController.dispose();
     _messageScrollController.dispose();
     _conversationScrollController.dispose();
     _contactsScrollController.dispose();
@@ -4119,7 +4123,33 @@ class _ChatPageState extends State<ChatPage> {
             final selectedId = chat.selectedFriend.value;
             final groupSelected = selectedId == groupPeerId;
             final unreadMap = chat.unread.value;
-            final visibleFriends = chat.conversationFriends;
+            final query = _desktopConversationSearchQuery.value
+                .trim()
+                .toLowerCase();
+            final visibleFriends = chat.conversationFriends.where((friend) {
+              if (query.isEmpty) return true;
+              final name = (friend['nickname'] ?? '').toString().toLowerCase();
+              final id = (friend['user_id'] ?? '').toString().toLowerCase();
+              return name.contains(query) || id.contains(query);
+            }).toList();
+            final visibleGroups = chat.privateGroups.where((group) {
+              if (query.isEmpty) return true;
+              final name = (group['name'] ?? '').toString().toLowerCase();
+              final id = (group['group_id'] ?? '').toString().toLowerCase();
+              return name.contains(query) || id.contains(query);
+            }).toList();
+            final visibleInvites = chat.groupInvites.where((invite) {
+              if (query.isEmpty) return true;
+              final name = (invite['name'] ?? '').toString().toLowerCase();
+              final id = (invite['group_id'] ?? '').toString().toLowerCase();
+              final from = (invite['from_id'] ?? '').toString().toLowerCase();
+              return name.contains(query) ||
+                  id.contains(query) ||
+                  from.contains(query);
+            }).toList();
+            final showPublicGroup = query.isEmpty ||
+                '公共群聊'.contains(query) ||
+                '所有在线用户可见'.contains(query);
 
             return MouseRegion(
               onEnter: (_) {
@@ -4135,8 +4165,140 @@ class _ChatPageState extends State<ChatPage> {
                   child: ListView(
                     controller: _conversationScrollController,
                     children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: SizedBox(
+                                height: 38,
+                                child: TextField(
+                                  controller:
+                                      _desktopConversationSearchController,
+                                  onChanged: (value) =>
+                                      _desktopConversationSearchQuery.value =
+                                          value,
+                                  style: const TextStyle(
+                                    color: Color(0xFF202124),
+                                    fontSize: 13,
+                                  ),
+                                  decoration: InputDecoration(
+                                    hintText: '搜索',
+                                    hintStyle: const TextStyle(
+                                      color: Color(0xFF8993A3),
+                                      fontSize: 13,
+                                    ),
+                                    prefixIcon: const Icon(
+                                      Icons.search,
+                                      size: 18,
+                                      color: Color(0xFF8993A3),
+                                    ),
+                                    suffixIcon:
+                                        _desktopConversationSearchQuery.value
+                                                .isEmpty
+                                            ? null
+                                            : IconButton(
+                                                tooltip: '清空搜索',
+                                                padding: EdgeInsets.zero,
+                                                onPressed: () {
+                                                  _desktopConversationSearchController
+                                                      .clear();
+                                                  _desktopConversationSearchQuery
+                                                      .value = '';
+                                                },
+                                                icon: const Icon(
+                                                  Icons.close,
+                                                  size: 16,
+                                                ),
+                                              ),
+                                    filled: true,
+                                    fillColor: DesktopWindowTheme
+                                        .conversationContentColor,
+                                    contentPadding:
+                                        const EdgeInsets.symmetric(
+                                          vertical: 0,
+                                          horizontal: 10,
+                                        ),
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                      borderSide: BorderSide.none,
+                                    ),
+                                    enabledBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                      borderSide: BorderSide.none,
+                                    ),
+                                    focusedBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                      borderSide: BorderSide(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary
+                                            .withValues(alpha: 0.55),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            PopupMenuButton<String>(
+                              tooltip: '添加或创建',
+                              onSelected: (action) {
+                                if (action == 'friend') {
+                                  _showAddFriendDialog();
+                                } else if (action == 'group') {
+                                  _showCreateGroupDialog();
+                                } else if (action == 'refresh') {
+                                  chat.requestOnlineList();
+                                  chat.requestPrivateGroups();
+                                }
+                              },
+                              itemBuilder: (_) => const [
+                                PopupMenuItem(
+                                  value: 'friend',
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.person_add_alt_1, size: 18),
+                                      SizedBox(width: 10),
+                                      Text('添加朋友'),
+                                    ],
+                                  ),
+                                ),
+                                PopupMenuItem(
+                                  value: 'group',
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.groups_outlined, size: 18),
+                                      SizedBox(width: 10),
+                                      Text('创建群聊'),
+                                    ],
+                                  ),
+                                ),
+                                PopupMenuItem(
+                                  value: 'refresh',
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.refresh, size: 18),
+                                      SizedBox(width: 10),
+                                      Text('刷新列表'),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                              child: const Padding(
+                                padding: EdgeInsets.all(8),
+                                child: Icon(
+                                  Icons.add_circle_outline_rounded,
+                                  size: 21,
+                                  color: Color(0xFF68717D),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                       // 公共群聊
-                      _chatTargetTile(
+                      if (showPublicGroup) _chatTargetTile(
                         context: context,
                         selected: groupSelected,
                         title: '公共群聊',
@@ -4155,7 +4317,7 @@ class _ChatPageState extends State<ChatPage> {
                         onTap: () => _selectAndClose(chat.selectGroup),
                       ),
                       const Divider(height: 1),
-                      if (chat.groupInvites.isNotEmpty) ...[
+                      if (visibleInvites.isNotEmpty) ...[
                         const Padding(
                           padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
                           child: Text(
@@ -4163,7 +4325,7 @@ class _ChatPageState extends State<ChatPage> {
                             style: TextStyle(fontWeight: FontWeight.bold),
                           ),
                         ),
-                        ...chat.groupInvites.map((invite) {
+                        ...visibleInvites.map((invite) {
                           final id = invite['group_id'].toString();
                           final name = (invite['name'] ?? id).toString();
                           final from = (invite['from_id'] ?? '').toString();
@@ -4183,7 +4345,7 @@ class _ChatPageState extends State<ChatPage> {
                         }),
                         const Divider(height: 1),
                       ],
-                      if (chat.privateGroups.isNotEmpty) ...[
+                      if (visibleGroups.isNotEmpty) ...[
                         Padding(
                           padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
                           child: Row(
@@ -4202,7 +4364,7 @@ class _ChatPageState extends State<ChatPage> {
                             ],
                           ),
                         ),
-                        ...chat.privateGroups.map((group) {
+                        ...visibleGroups.map((group) {
                           final id = group['group_id'].toString();
                           final name = (group['name'] ?? id).toString();
                           final owner = (group['owner_id'] ?? '').toString();
@@ -4257,7 +4419,9 @@ class _ChatPageState extends State<ChatPage> {
                         }),
                         const Divider(height: 1),
                       ],
-                      if (visibleFriends.isEmpty)
+                      if (visibleFriends.isEmpty &&
+                          query.isEmpty &&
+                          visibleGroups.isEmpty)
                         const Padding(
                           padding: EdgeInsets.all(20),
                           child: Text(
@@ -4338,6 +4502,22 @@ class _ChatPageState extends State<ChatPage> {
                             ),
                           );
                         }),
+                      if (query.isNotEmpty &&
+                          !showPublicGroup &&
+                          visibleInvites.isEmpty &&
+                          visibleGroups.isEmpty &&
+                          visibleFriends.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.all(20),
+                          child: Text(
+                            '没有找到相关会话',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: Color(0xFF8993A3),
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),
