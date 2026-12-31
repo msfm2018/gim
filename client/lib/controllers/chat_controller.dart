@@ -646,11 +646,16 @@ class ChatController {
   }
 
   void kickGroupMember(String groupId, String userId) {
-    if (connected.value) {
-      _ws?.sendJson({
-        'type': 'group_kick', 'group_id': groupId, 'user_id': userId,
-      });
+    if (!connected.value) {
+      status.value = '网络未连接，无法移除群成员';
+      return;
     }
+    _ws?.sendJson({
+      'type': 'group_kick',
+      'group_id': groupId,
+      'user_id': userId,
+    });
+    status.value = '正在移除群成员…';
   }
 
   void setGroupRole(String groupId, String userId, String role) {
@@ -1837,6 +1842,18 @@ class ChatController {
           break;
 
         case 'group_member_removed':
+          final groupId = data['group_id']?.toString() ?? '';
+          final removedUserId = data['user_id']?.toString() ?? '';
+          if (groupMembersGroupId.value == groupId) {
+            groupMemberRows.removeWhere(
+              (member) => member['user_id'] == removedUserId,
+            );
+          }
+          requestPrivateGroups();
+          requestGroupMembers(groupId);
+          status.value = '已将成员移出群聊';
+          break;
+
         case 'group_role_updated':
           requestPrivateGroups();
           requestGroupMembers(data['group_id']?.toString() ?? '');
