@@ -1362,9 +1362,9 @@ class _ChatPageState extends State<ChatPage> {
                                   Text(
                                     _mobileConversationTime(message?.timestamp),
                                     style: const TextStyle(
-                                fontSize: 11,
-                                color: Color(0xFF68717D),
-                              ),
+                                      fontSize: 11,
+                                      color: Color(0xFF999999),
+                                    ),
                                   ),
                                 ],
                               ),
@@ -1448,10 +1448,7 @@ class _ChatPageState extends State<ChatPage> {
                     '新的朋友',
                     color: const Color(0xFFFA9D3B),
                   ),
-                  title: const Text(
-                        '新的朋友',
-                        style: TextStyle(color: Color(0xFF202124)),
-                      ),
+                  title: const Text('新的朋友'),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -1465,14 +1462,8 @@ class _ChatPageState extends State<ChatPage> {
                 const Divider(height: 1, indent: 72),
                 ListTile(
                   leading: _mobileAvatar('群聊', group: true),
-                  title: const Text(
-                        '群聊',
-                        style: TextStyle(color: Color(0xFF202124)),
-                      ),
-                      subtitle: Text(
-                        '${chat.privateGroups.length} 个群聊',
-                        style: const TextStyle(color: Color(0xFF68717D)),
-                      ),
+                  title: const Text('群聊'),
+                  subtitle: Text('${chat.privateGroups.length} 个群聊'),
                   trailing: const Icon(
                     Icons.chevron_right,
                     color: Color(0xFFBBBBBB),
@@ -2568,7 +2559,7 @@ class _ChatPageState extends State<ChatPage> {
                         _mobileDisplayName(item.from),
                         style: const TextStyle(
                           fontSize: 11,
-                          color: Color(0xFF68717D),
+                          color: Color(0xFF888888),
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -3312,7 +3303,10 @@ class _ChatPageState extends State<ChatPage> {
                           color: Colors.white,
                         ),
                       ),
-                      title: const Text('新的朋友'),
+                      title: const Text(
+                        '新的朋友',
+                        style: TextStyle(color: Color(0xFF202124)),
+                      ),
                       trailing: chat.pendingRequests.isEmpty
                           ? const Icon(
                               Icons.chevron_right,
@@ -3328,8 +3322,14 @@ class _ChatPageState extends State<ChatPage> {
                         backgroundColor: Color(0xFF1485EE),
                         child: Icon(Icons.groups, color: Colors.white),
                       ),
-                      title: const Text('群聊'),
-                      subtitle: Text('${chat.privateGroups.length} 个群聊'),
+                      title: const Text(
+                        '群聊',
+                        style: TextStyle(color: Color(0xFF202124)),
+                      ),
+                      subtitle: Text(
+                        '${chat.privateGroups.length} 个群聊',
+                        style: const TextStyle(color: Color(0xFF68717D)),
+                      ),
                       trailing: const Icon(
                         Icons.chevron_right,
                         color: Color(0xFFBBBBBB),
@@ -3345,7 +3345,7 @@ class _ChatPageState extends State<ChatPage> {
                           '我的好友',
                           style: TextStyle(
                             fontSize: 12,
-                            color: Color(0xFF888888),
+                            color: Color(0xFF68717D),
                           ),
                         ),
                       ),
