@@ -301,7 +301,9 @@ class _ChatPageState extends State<ChatPage> {
               ];
               final selected = selectedDeviceId ?? '';
               return Material(
-                color: Theme.of(context).dialogBackgroundColor,
+                color: DesktopWindowTheme.isWindowsDesktop
+                    ? DesktopWindowTheme.conversationContentColor
+                    : Theme.of(context).dialogBackgroundColor,
                 borderRadius: BorderRadius.circular(16),
                 clipBehavior: Clip.antiAlias,
                 child: ConstrainedBox(
@@ -2997,7 +2999,9 @@ class _ChatPageState extends State<ChatPage> {
       builder: (dialogContext) => ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 560, maxHeight: 760),
         child: AlertDialog(
-          backgroundColor: Theme.of(context).dialogBackgroundColor,
+          backgroundColor: DesktopWindowTheme.isWindowsDesktop
+              ? DesktopWindowTheme.conversationContentColor
+              : Theme.of(context).dialogBackgroundColor,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
@@ -3117,7 +3121,9 @@ class _ChatPageState extends State<ChatPage> {
               ? '?'
               : String.fromCharCode(nickname.runes.first);
           return AlertDialog(
-            backgroundColor: theme.dialogBackgroundColor,
+            backgroundColor: DesktopWindowTheme.isWindowsDesktop
+                ? DesktopWindowTheme.conversationContentColor
+                : theme.dialogBackgroundColor,
             surfaceTintColor: Colors.transparent,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(20),
@@ -3212,7 +3218,9 @@ class _ChatPageState extends State<ChatPage> {
           padding: const EdgeInsets.symmetric(horizontal: 18),
           alignment: Alignment.centerLeft,
           decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surface,
+            color: DesktopWindowTheme.isWindowsDesktop
+                ? DesktopWindowTheme.conversationPanelColor
+                : Theme.of(context).colorScheme.surface,
             border: Border(
               bottom: BorderSide(color: Theme.of(context).dividerColor),
             ),
@@ -3232,7 +3240,9 @@ class _ChatPageState extends State<ChatPage> {
               prefixIcon: const Icon(Icons.search, size: 19),
               isDense: true,
               filled: true,
-              fillColor: Theme.of(context).inputDecorationTheme.fillColor,
+              fillColor: DesktopWindowTheme.isWindowsDesktop
+                  ? DesktopWindowTheme.conversationContentColor
+                  : Theme.of(context).inputDecorationTheme.fillColor,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(6),
                 borderSide: BorderSide.none,
@@ -4145,7 +4155,9 @@ class _ChatPageState extends State<ChatPage> {
             final id = result?['user_id']?.toString() ?? '';
             final relation = result?['relation'];
             return Material(
-              color: Theme.of(context).dialogBackgroundColor,
+              color: DesktopWindowTheme.isWindowsDesktop
+                    ? DesktopWindowTheme.conversationContentColor
+                    : Theme.of(context).dialogBackgroundColor,
               borderRadius: BorderRadius.circular(16),
               clipBehavior: Clip.antiAlias,
               child: ConstrainedBox(
@@ -4257,7 +4269,9 @@ class _ChatPageState extends State<ChatPage> {
     LayerX.custom<void>(
       Builder(
         builder: (dialogContext) => Material(
-          color: Theme.of(context).dialogBackgroundColor,
+          color: DesktopWindowTheme.isWindowsDesktop
+                    ? DesktopWindowTheme.conversationContentColor
+                    : Theme.of(context).dialogBackgroundColor,
           borderRadius: BorderRadius.circular(16),
           clipBehavior: Clip.antiAlias,
           child: ConstrainedBox(
@@ -4312,7 +4326,9 @@ class _ChatPageState extends State<ChatPage> {
     return Container(
       width: 260,
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
+        color: DesktopWindowTheme.isWindowsDesktop
+            ? DesktopWindowTheme.conversationPanelColor
+            : Theme.of(context).colorScheme.surface,
         border: Border(left: BorderSide(color: Theme.of(context).dividerColor)),
       ),
       child: Obx(() {
@@ -4617,7 +4633,9 @@ class _ChatPageState extends State<ChatPage> {
     LayerX.custom<void>(
       Builder(
         builder: (dialogContext) => Material(
-          color: Theme.of(context).dialogBackgroundColor,
+          color: DesktopWindowTheme.isWindowsDesktop
+                    ? DesktopWindowTheme.conversationContentColor
+                    : Theme.of(context).dialogBackgroundColor,
           borderRadius: BorderRadius.circular(16),
           clipBehavior: Clip.antiAlias,
           child: ConstrainedBox(
@@ -4740,6 +4758,9 @@ class _ChatPageState extends State<ChatPage> {
                   name.toLowerCase().contains(q);
             }).toList();
             return AlertDialog(
+              backgroundColor: DesktopWindowTheme.isWindowsDesktop
+                  ? DesktopWindowTheme.conversationContentColor
+                  : Theme.of(context).dialogBackgroundColor,
               title: const Text('从通讯录邀请好友'),
               content: SizedBox(
                 width: 420,
