@@ -5342,8 +5342,174 @@ class _ChatPageState extends State<ChatPage> {
     );
   }
 
+  Widget _mobileGroupMembersSheet(
+    String groupId,
+    BuildContext sheetContext,
+  ) {
+    return SafeArea(
+      child: Container(
+        height: MediaQuery.sizeOf(sheetContext).height * 0.82,
+        decoration: BoxDecoration(
+          color: Theme.of(sheetContext).colorScheme.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+        child: Column(
+          children: [
+            Container(
+              width: 36,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Theme.of(sheetContext).colorScheme.outlineVariant,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Obx(() {
+              final group = chat.privateGroups.firstWhere(
+                (item) => item['group_id'] == groupId,
+                orElse: () => <String, dynamic>{},
+              );
+              final myRole = chat.groupMemberRows
+                  .where((member) => member['user_id'] == chat.username.value)
+                  .map((member) => (member['role'] ?? 'member').toString())
+                  .firstOrNull ?? 'member';
+              final canManage = myRole == 'owner' || myRole == 'admin';
+              return Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '群聊成员（${chat.groupMemberRows.length}）',
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: '邀请成员',
+                    onPressed: () => _showInviteToGroupDialog(groupId),
+                    icon: const Icon(Icons.person_add_alt_1),
+                  ),
+                  if (canManage)
+                    IconButton(
+                      tooltip: '修改群名称',
+                      onPressed: () => _showRenameGroupDialog(
+                        groupId,
+                        (group['name'] ?? '').toString(),
+                      ),
+                      icon: const Icon(Icons.edit_outlined),
+                    ),
+                  IconButton(
+                    tooltip: '关闭',
+                    onPressed: () => Navigator.of(sheetContext).pop(),
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              );
+            }),
+            const Divider(height: 1),
+            Expanded(
+              child: Obx(() {
+                if (chat.groupMembersGroupId.value != groupId) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (chat.groupMemberRows.isEmpty) {
+                  return const Center(child: Text('暂无成员信息'));
+                }
+                final myRole = chat.groupMemberRows
+                    .where((member) => member['user_id'] == chat.username.value)
+                    .map((member) => (member['role'] ?? 'member').toString())
+                    .firstOrNull ?? 'member';
+                final isOwner = myRole == 'owner';
+                final canManage = isOwner || myRole == 'admin';
+                return ListView.separated(
+                  itemCount: chat.groupMemberRows.length,
+                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  itemBuilder: (context, index) {
+                    final member = chat.groupMemberRows[index];
+                    final id = (member['user_id'] ?? '').toString();
+                    final name = (member['nickname'] ?? id).toString();
+                    final role = (member['role'] ?? 'member').toString();
+                    final isSelf = id == chat.username.value;
+                    return ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: _mobileAvatar(
+                        name,
+                        avatarUrl: member['avatar_url']?.toString(),
+                        radius: 21,
+                      ),
+                      title: Text(name),
+                      subtitle: Text(
+                        role == 'owner'
+                            ? '群主'
+                            : role == 'admin'
+                                ? '管理员'
+                                : '群成员',
+                      ),
+                      trailing: isSelf || !canManage
+                          ? null
+                          : PopupMenuButton<String>(
+                              onSelected: (action) {
+                                if (action == 'kick') {
+                                  chat.kickGroupMember(groupId, id);
+                                } else if (action == 'admin' ||
+                                    action == 'member') {
+                                  chat.setGroupRole(groupId, id, action);
+                                } else if (action == 'owner') {
+                                  chat.transferGroupOwnership(groupId, id);
+                                }
+                              },
+                              itemBuilder: (_) => [
+                                if (isOwner && role != 'owner') ...[
+                                  const PopupMenuItem(
+                                    value: 'admin',
+                                    child: Text('设为管理员'),
+                                  ),
+                                  const PopupMenuItem(
+                                    value: 'member',
+                                    child: Text('设为普通成员'),
+                                  ),
+                                  const PopupMenuItem(
+                                    value: 'kick',
+                                    child: Text('移出群聊'),
+                                  ),
+                                  const PopupMenuItem(
+                                    value: 'owner',
+                                    child: Text('转让群主'),
+                                  ),
+                                ],
+                                if (myRole == 'admin' && role == 'member')
+                                  const PopupMenuItem(
+                                    value: 'kick',
+                                    child: Text('移出群聊'),
+                                  ),
+                              ],
+                            ),
+                    );
+                  },
+                );
+              }),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _showGroupMembersDialog(String groupId) {
     chat.requestGroupMembers(groupId);
+    if (!_isWide) {
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        backgroundColor: Colors.transparent,
+        builder: (sheetContext) =>
+            _mobileGroupMembersSheet(groupId, sheetContext),
+      );
+      return;
+    }
     LayerX.custom<void>(
       Builder(
         builder: (dialogContext) => Material(
