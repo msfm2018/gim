@@ -5370,10 +5370,12 @@ class _ChatPageState extends State<ChatPage> {
                 (item) => item['group_id'] == groupId,
                 orElse: () => <String, dynamic>{},
               );
-              final myRole = chat.groupMemberRows
+              final myMembers = chat.groupMemberRows
                   .where((member) => member['user_id'] == chat.username.value)
-                  .map((member) => (member['role'] ?? 'member').toString())
-                  .firstOrNull ?? 'member';
+                  .toList();
+              final myRole = myMembers.isEmpty
+                  ? 'member'
+                  : (myMembers.first['role'] ?? 'member').toString();
               final canManage = myRole == 'owner' || myRole == 'admin';
               return Row(
                 children: [
@@ -5417,10 +5419,12 @@ class _ChatPageState extends State<ChatPage> {
                 if (chat.groupMemberRows.isEmpty) {
                   return const Center(child: Text('暂无成员信息'));
                 }
-                final myRole = chat.groupMemberRows
+                final myMembers = chat.groupMemberRows
                     .where((member) => member['user_id'] == chat.username.value)
-                    .map((member) => (member['role'] ?? 'member').toString())
-                    .firstOrNull ?? 'member';
+                    .toList();
+                final myRole = myMembers.isEmpty
+                    ? 'member'
+                    : (myMembers.first['role'] ?? 'member').toString();
                 final isOwner = myRole == 'owner';
                 final canManage = isOwner || myRole == 'admin';
                 return ListView.separated(
