@@ -667,14 +667,6 @@ class ChatController {
     }
   }
 
-  void transferGroupOwnership(String groupId, String userId) {
-    if (connected.value) {
-      _ws?.sendJson({
-        'type': 'group_transfer_owner', 'group_id': groupId, 'user_id': userId,
-      });
-    }
-  }
-
   void requestFriendRequests() {
     if (!connected.value) return;
     _ws?.sendJson({'type': 'friend_requests'});
