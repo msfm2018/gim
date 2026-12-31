@@ -4961,7 +4961,9 @@ class _ChatPageState extends State<ChatPage> {
                   isDense: true,
                   border: OutlineInputBorder(),
                 ),
-                onChanged: (_) => nameManuallyEdited = true,
+                onChanged: (_) => setPickerState(() {
+                  nameManuallyEdited = true;
+                }),
               ),
               const SizedBox(height: 8),
               Row(
@@ -5380,6 +5382,11 @@ class _ChatPageState extends State<ChatPage> {
                               fontWeight: FontWeight.w600,
                             ),
                           ),
+                        ),
+                        TextButton.icon(
+                          onPressed: () => _showInviteToGroupDialog(groupId),
+                          icon: const Icon(Icons.person_add_alt_1, size: 17),
+                          label: const Text('邀请成员'),
                         ),
                         if (isOwner || isAdmin)
                           TextButton.icon(
