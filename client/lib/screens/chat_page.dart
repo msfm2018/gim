@@ -1518,7 +1518,7 @@ class _ChatPageState extends State<ChatPage> {
                                 final exited = entry['exited'] == true;
                                 final confirmed = await LayerX.confirm(
                                   exited
-                                      ? '将从你的消息列表中删除“$title”的历史记录，不影响其他成员。'
+                                      ? '仅从你的消息列表中移除已退出群聊“$title”，不影响其他成员。'
                                       : '仅从你的消息列表中删除“$title”，不会退出群聊，也不会影响群内其他成员。',
                                   context: context,
                                   title: '删除群聊？',
