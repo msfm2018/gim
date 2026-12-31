@@ -58,6 +58,9 @@ class _ChatPageState extends State<ChatPage> {
   final _contactsScrollbarHovered = false.rx;
   final _desktopGroupInfoOpen = false.rx;
   final _desktopGroupMembersExpanded = false.rx;
+
+  /// 微信式成员管理开关：打开后头像右上角出现红色「－」，点一下即移除该成员。
+  final _groupMembersManage = false.rx;
   bool _callWakelockEnabled = false;
   bool _callBackgroundServiceEnabled = false;
   bool _callBackgroundServiceVideo = false;
@@ -190,6 +193,7 @@ class _ChatPageState extends State<ChatPage> {
     _mobileConversationOpen.dispose();
     _desktopGroupInfoOpen.dispose();
     _desktopGroupMembersExpanded.dispose();
+    _groupMembersManage.dispose();
     _desktopGroupMemberQuery.dispose();
     _isInPictureInPicture.dispose();
     _isCallMiniaturized.dispose();
@@ -4336,11 +4340,16 @@ class _ChatPageState extends State<ChatPage> {
                       ),
                       const Divider(height: 1),
                       if (visibleInvites.isNotEmpty) ...[
-                        const Padding(
-                          padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
                           child: Text(
                             '群组邀请',
-                            style: TextStyle(fontWeight: FontWeight.bold),
+                            style: TextStyle(
+                              fontFamilyFallback: _weChatFontFallback,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: const Color(0xFF68717D),
+                            ),
                           ),
                         ),
                         ...visibleInvites.map((invite) {
@@ -4352,8 +4361,23 @@ class _ChatPageState extends State<ChatPage> {
                             leading: const Icon(
                               Icons.mark_email_unread_outlined,
                             ),
-                            title: Text(name),
-                            subtitle: Text('邀请人：$from'),
+                            title: Text(
+                              name,
+                              style: TextStyle(
+                                fontFamilyFallback: _weChatFontFallback,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500,
+                                color: const Color(0xFF202124),
+                              ),
+                            ),
+                            subtitle: Text(
+                              '邀请人：$from',
+                              style: TextStyle(
+                                fontFamilyFallback: _weChatFontFallback,
+                                fontSize: 12,
+                                color: const Color(0xFF68717D),
+                              ),
+                            ),
                             trailing: IconButton(
                               tooltip: '接受邀请',
                               onPressed: () => chat.acceptGroupInvite(id),
@@ -4368,10 +4392,15 @@ class _ChatPageState extends State<ChatPage> {
                           padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
                           child: Row(
                             children: [
-                              const Expanded(
+                              Expanded(
                                 child: Text(
                                   '我的私有群组',
-                                  style: TextStyle(fontWeight: FontWeight.bold),
+                                  style: TextStyle(
+                                    fontFamilyFallback: _weChatFontFallback,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: const Color(0xFF68717D),
+                                  ),
                                 ),
                               ),
                               IconButton(
@@ -4387,24 +4416,18 @@ class _ChatPageState extends State<ChatPage> {
                           final name = (group['name'] ?? id).toString();
                           final owner = (group['owner_id'] ?? '').toString();
                           final selected = selectedId == id;
-                          return ListTile(
-                            dense: true,
+                          return _chatTargetTile(
+                            context: context,
                             selected: selected,
-                            leading: CircleAvatar(
-                              radius: 18,
-                              child: const Icon(
-                                Icons.groups_2_outlined,
-                                size: 19,
-                              ),
-                            ),
-                            title: Text(
-                              name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            subtitle: Text(
+                            title: name,
+                            subtitleWidget: Text(
                               owner == chat.username.value ? '群主' : '私有群组',
                             ),
+                            leading: const CircleAvatar(
+                              radius: 18,
+                              child: Icon(Icons.groups_2_outlined, size: 19),
+                            ),
+                            unreadCount: 0,
                             onTap: () =>
                                 _selectAndClose(() => chat.selectFriend(id)),
                             trailing: PopupMenuButton<String>(
@@ -5348,17 +5371,84 @@ class _ChatPageState extends State<ChatPage> {
     );
   }
 
+  /// 微信的移除权限：群主可移除除自己外的任何人；管理员只能移除普通成员。
+  bool _canRemoveGroupMember(String myRole, String targetRole, bool isSelf) {
+    if (isSelf) return false;
+    if (myRole == 'owner') return targetRole != 'owner';
+    if (myRole == 'admin') return targetRole == 'member';
+    return false;
+  }
+
+  /// 微信式的“减号”头像：管理模式下在头像右上角挂一个红色「－」，
+  /// 点击即进入移除确认，非管理模式时就是普通头像。
+  Widget _groupMemberAvatarWithRemove({
+    required String name,
+    String? avatarUrl,
+    double radius = 21,
+    required bool showRemove,
+    required VoidCallback onRemove,
+  }) {
+    final avatar = _mobileAvatar(name, avatarUrl: avatarUrl, radius: radius);
+    if (!showRemove) return avatar;
+    final badge = radius * 0.85;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        avatar,
+        Positioned(
+          top: -badge * 0.25,
+          right: -badge * 0.25,
+          child: Tooltip(
+            message: '移除群成员',
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onRemove,
+              child: Container(
+                width: badge,
+                height: badge,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE5484D),
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: Theme.of(context).colorScheme.surface,
+                    width: 1.4,
+                  ),
+                ),
+                child: Icon(
+                  Icons.remove,
+                  size: badge * 0.72,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   void _confirmKickGroupMember(
     String groupId,
     String userId,
     String displayName,
   ) {
+    // 弹窗底色可能和页面不同，文字色按这块底色自己算，避免白字压浅底
+    final background = DesktopWindowTheme.isWindowsDesktop
+        ? DesktopWindowTheme.conversationContentColor
+        : Theme.of(context).colorScheme.surface;
+    final dark =
+        ThemeData.estimateBrightnessForColor(background) == Brightness.dark;
+    final onBackground = dark
+        ? const Color(0xFFEDEDED)
+        : const Color(0xFF191919);
+    final onBackgroundSecondary = dark
+        ? const Color(0xFF9A9A9A)
+        : const Color(0xFF7F7F7F);
+
     LayerX.custom<void>(
       Builder(
         builder: (dialogContext) => Material(
-          color: DesktopWindowTheme.isWindowsDesktop
-              ? DesktopWindowTheme.conversationContentColor
-              : Theme.of(context).colorScheme.surface,
+          color: background,
           borderRadius: BorderRadius.circular(16),
           child: Padding(
             padding: const EdgeInsets.all(20),
@@ -5366,30 +5456,80 @@ class _ChatPageState extends State<ChatPage> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
+                Text(
                   '移除群成员',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+                  style: TextStyle(
+                    fontFamilyFallback: _weChatFontFallback,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                    color: onBackground,
+                  ),
                 ),
                 const SizedBox(height: 12),
-                Text('确定将“$displayName”移出群聊吗？移除后对方将不能继续查看此群消息。'),
+                Text(
+                  '确定将“$displayName”移出群聊吗？',
+                  style: TextStyle(
+                    fontFamilyFallback: _weChatFontFallback,
+                    fontSize: 14,
+                    height: 1.5,
+                    color: onBackground,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '移除后对方将不能继续查看此群消息。',
+                  style: TextStyle(
+                    fontFamilyFallback: _weChatFontFallback,
+                    fontSize: 12,
+                    height: 1.5,
+                    color: onBackgroundSecondary,
+                  ),
+                ),
                 const SizedBox(height: 20),
                 Row(
                   children: [
                     const Spacer(),
                     TextButton(
                       onPressed: () => LayerX.dismiss<void>(dialogContext),
-                      child: const Text('取消'),
+                      child: Text(
+                        '取消',
+                        style: TextStyle(
+                          fontFamilyFallback: _weChatFontFallback,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color: onBackgroundSecondary,
+                        ),
+                      ),
                     ),
                     const SizedBox(width: 8),
                     FilledButton(
                       style: FilledButton.styleFrom(
                         backgroundColor: const Color(0xFFE5484D),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 12,
+                        ),
                       ),
                       onPressed: () {
                         chat.kickGroupMember(groupId, userId);
                         LayerX.dismiss<void>(dialogContext);
+                        // 等服务端处理完再拉一次成员列表，
+                        // 避免被移除的人还挂在列表里
+                        Future<void>.delayed(
+                          const Duration(milliseconds: 400),
+                          () => chat.requestGroupMembers(groupId),
+                        );
                       },
-                      child: const Text('确认移除'),
+                      child: Text(
+                        '移除',
+                        style: TextStyle(
+                          fontFamilyFallback: _weChatFontFallback,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.white,
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -5461,6 +5601,17 @@ class _ChatPageState extends State<ChatPage> {
                       ),
                       icon: const Icon(Icons.edit_outlined),
                     ),
+                  if (canManage)
+                    IconButton(
+                      tooltip: _groupMembersManage.value ? '完成' : '管理成员',
+                      onPressed: () => _groupMembersManage.value =
+                          !_groupMembersManage.value,
+                      icon: Icon(
+                        _groupMembersManage.value
+                            ? Icons.check
+                            : Icons.remove_circle_outline,
+                      ),
+                    ),
                   IconButton(
                     tooltip: '关闭',
                     onPressed: () => Navigator.of(sheetContext).pop(),
@@ -5497,10 +5648,14 @@ class _ChatPageState extends State<ChatPage> {
                     final isSelf = id == chat.username.value;
                     return ListTile(
                       contentPadding: EdgeInsets.zero,
-                      leading: _mobileAvatar(
-                        name,
+                      leading: _groupMemberAvatarWithRemove(
+                        name: name,
                         avatarUrl: member['avatar_url']?.toString(),
                         radius: 21,
+                        showRemove: _groupMembersManage.value &&
+                            _canRemoveGroupMember(myRole, role, isSelf),
+                        onRemove: () =>
+                            _confirmKickGroupMember(groupId, id, name),
                       ),
                       title: Text(name),
                       subtitle: Text(
@@ -5510,6 +5665,10 @@ class _ChatPageState extends State<ChatPage> {
                                 ? '管理员'
                                 : '群成员',
                       ),
+                      onTap: _groupMembersManage.value &&
+                              _canRemoveGroupMember(myRole, role, isSelf)
+                          ? () => _confirmKickGroupMember(groupId, id, name)
+                          : null,
                       trailing: isSelf || !canManage
                           ? null
                           : PopupMenuButton<String>(
@@ -5561,6 +5720,7 @@ class _ChatPageState extends State<ChatPage> {
   }
 
   void _showGroupMembersDialog(String groupId) {
+    _groupMembersManage.value = false;
     chat.requestGroupMembers(groupId);
     if (!_isWide) {
       showModalBottomSheet<void>(
@@ -5626,6 +5786,20 @@ class _ChatPageState extends State<ChatPage> {
                             icon: const Icon(Icons.edit_outlined, size: 17),
                             label: const Text('修改群名'),
                           ),
+                        if (isOwner || isAdmin)
+                          TextButton.icon(
+                            onPressed: () => _groupMembersManage.value =
+                                !_groupMembersManage.value,
+                            icon: Icon(
+                              _groupMembersManage.value
+                                  ? Icons.check
+                                  : Icons.remove_circle_outline,
+                              size: 17,
+                            ),
+                            label: Text(
+                              _groupMembersManage.value ? '完成' : '管理成员',
+                            ),
+                          ),
                       ],
                     );
                   }),
@@ -5657,13 +5831,28 @@ class _ChatPageState extends State<ChatPage> {
                           final isSelf = id == chat.username.value;
                           return ListTile(
                             dense: true,
-                            leading: _mobileAvatar(
-                              name,
+                            leading: _groupMemberAvatarWithRemove(
+                              name: name,
                               avatarUrl: member['avatar_url']?.toString(),
                               radius: 18,
+                              showRemove: _groupMembersManage.value &&
+                                  _canRemoveGroupMember(myRole, role, isSelf),
+                              onRemove: () => _confirmKickGroupMember(
+                                groupId,
+                                id,
+                                name,
+                              ),
                             ),
                             title: Text(name),
                             subtitle: Text('$id · $role'),
+                            onTap: _groupMembersManage.value &&
+                                    _canRemoveGroupMember(myRole, role, isSelf)
+                                ? () => _confirmKickGroupMember(
+                                      groupId,
+                                      id,
+                                      name,
+                                    )
+                                : null,
                             trailing: isSelf || !canManage
                                 ? null
                                 : PopupMenuButton<String>(
