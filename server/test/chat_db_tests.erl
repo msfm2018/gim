@@ -511,9 +511,19 @@ private_group_authorization_case() ->
                    length(chat_db:pending_group_invites(<<"outsider1">>))),
     ?assertEqual(ok, chat_db:accept_group_invite(<<"admin1">>, GroupId)),
     ?assertEqual(ok, chat_db:accept_group_invite(<<"member1">>, GroupId)),
+    ?assertEqual(ok, chat_db:rename_group(
+        <<"owner1">>, GroupId, <<"Renamed Project">>)),
+    ?assertEqual({error, permission_denied}, chat_db:rename_group(
+        <<"member1">>, GroupId, <<"Unauthorized Rename">>)),
+    ?assertEqual({error, not_group_member}, chat_db:rename_group(
+        <<"outsider1">>, GroupId, <<"Outsider Rename">>)),
+    [RenamedGroup] = chat_db:list_groups(<<"owner1">>),
+    ?assertEqual(<<"Renamed Project">>, maps:get(name, RenamedGroup)),
     ?assertEqual({error, permission_denied},
                  chat_db:invite_group_member(<<"member1">>, GroupId, <<"outsider1">>)),
     ?assertEqual(ok, chat_db:set_group_role(<<"owner1">>, GroupId, <<"admin1">>, admin)),
+    ?assertEqual(ok, chat_db:rename_group(
+        <<"admin1">>, GroupId, <<"Admin Rename">>)),
     ?assertEqual(ok, chat_db:invite_group_member(<<"admin1">>, GroupId, <<"outsider1">>)),
     ?assertEqual({error, permission_denied},
                  chat_db:group_members(GroupId, <<"outsider1">>)),
