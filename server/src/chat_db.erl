@@ -34,6 +34,7 @@
     legacy_attachment_names/0,
     backfill_legacy_uploads/1,
     create_group/2,
+    rename_group/3,
     list_groups/1,
     invite_group_member/3,
     pending_group_invites/1,
@@ -1016,6 +1017,28 @@ create_group(OwnerId, Name)
         {aborted, Reason} -> {error, Reason}
     end;
 create_group(_, _) ->
+    {error, invalid_group_name}.
+
+rename_group(ActorId, GroupId, Name)
+        when is_binary(ActorId), is_binary(GroupId), is_binary(Name),
+             byte_size(Name) > 0, byte_size(Name) =< 120 ->
+    case mnesia:transaction(fun() ->
+        case {mnesia:read(groups, GroupId, write),
+              mnesia:read(group_members, {GroupId, ActorId}, read)} of
+            {[], _} -> {error, group_not_found};
+            {[_], []} -> {error, not_group_member};
+            {[{groups, GroupId, _OldName, OwnerId, CreatedAt}],
+             [{group_members, _, _, _, Role, _}]}
+                    when Role =:= owner; Role =:= admin ->
+                mnesia:write({groups, GroupId, Name, OwnerId, CreatedAt}),
+                ok;
+            {[_], [_]} -> {error, permission_denied}
+        end
+    end) of
+        {atomic, Result} -> Result;
+        {aborted, Reason} -> {error, Reason}
+    end;
+rename_group(_, _, _) ->
     {error, invalid_group_name}.
 
 list_groups(UserId) when is_binary(UserId) ->
