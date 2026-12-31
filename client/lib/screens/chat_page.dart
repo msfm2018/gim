@@ -5348,6 +5348,59 @@ class _ChatPageState extends State<ChatPage> {
     );
   }
 
+  void _confirmKickGroupMember(
+    String groupId,
+    String userId,
+    String displayName,
+  ) {
+    LayerX.custom<void>(
+      Builder(
+        builder: (dialogContext) => Material(
+          color: DesktopWindowTheme.isWindowsDesktop
+              ? DesktopWindowTheme.conversationContentColor
+              : Theme.of(context).colorScheme.surface,
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  '移除群成员',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 12),
+                Text('确定将“$displayName”移出群聊吗？移除后对方将不能继续查看此群消息。'),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    const Spacer(),
+                    TextButton(
+                      onPressed: () => LayerX.dismiss<void>(dialogContext),
+                      child: const Text('取消'),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFFE5484D),
+                      ),
+                      onPressed: () {
+                        chat.kickGroupMember(groupId, userId);
+                        LayerX.dismiss<void>(dialogContext);
+                      },
+                      child: const Text('确认移除'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _mobileGroupMembersSheet(
     String groupId,
     BuildContext sheetContext,
@@ -5462,7 +5515,7 @@ class _ChatPageState extends State<ChatPage> {
                           : PopupMenuButton<String>(
                               onSelected: (action) {
                                 if (action == 'kick') {
-                                  chat.kickGroupMember(groupId, id);
+                                  _confirmKickGroupMember(groupId, id, name);
                                 } else if (action == 'admin' ||
                                     action == 'member') {
                                   chat.setGroupRole(groupId, id, action);
@@ -5619,7 +5672,11 @@ class _ChatPageState extends State<ChatPage> {
                                           action == 'member') {
                                         chat.setGroupRole(groupId, id, action);
                                       } else if (action == 'kick') {
-                                        chat.kickGroupMember(groupId, id);
+                                        _confirmKickGroupMember(
+                                          groupId,
+                                          id,
+                                          name,
+                                        );
                                       } else if (action == 'owner') {
                                         chat.transferGroupOwnership(
                                           groupId,
