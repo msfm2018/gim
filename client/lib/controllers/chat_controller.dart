@@ -64,6 +64,7 @@ class ChatController {
   String? _apnsToken;
   bool _apnsPermissionRequested = false;
   Completer<void>? _apnsUnregisterCompleter;
+  Future<void> _unreadSaveQueue = Future<void>.value();
 
   Future<void> _initializeIosApns() async {
     if (!_isIos || _apnsPermissionRequested) return;
@@ -370,6 +371,7 @@ class ChatController {
       username.value = userId;
       nickname.value = session['nickname']?.toString() ?? userId;
       await _loadLocalDeletedMessages();
+      await _loadUnreadCounts();
       await _loadLocallyHiddenConversations();
       await _loadLocalConversationIndex();
       await _loadLocalConversationLastMessages();
@@ -543,6 +545,7 @@ class ChatController {
       );
       await _startAndroidPushConnection();
       await _loadLocalDeletedMessages();
+      await _loadUnreadCounts();
       await _loadLocallyHiddenConversations();
       await _loadLocalConversationIndex();
       await _loadLocalConversationLastMessages();
@@ -1222,6 +1225,7 @@ class ChatController {
       final next = Map<String, int>.from(unread.value);
       next.remove(friendId);
       unread.value = next;
+      _saveUnreadCounts();
     }
 
     unawaited(_openLocalHistory(friendId, generation));
@@ -1343,6 +1347,50 @@ class ChatController {
       message.timestamp, message.message,
     ]);
     return 'local:${base64UrlEncode(utf8.encode(fallback))}';
+  }
+
+  Future<void> _loadUnreadCounts() async {
+    final owner = username.value;
+    unread.value = {};
+    if (owner.isEmpty) return;
+    final preferences = await SharedPreferences.getInstance();
+    if (username.value != owner) return;
+    final stored = preferences.getString('groupim.unread.$owner');
+    if (stored == null || stored.isEmpty) return;
+    try {
+      final decoded = jsonDecode(stored);
+      if (decoded is! Map) return;
+      final restored = <String, int>{};
+      for (final entry in decoded.entries) {
+        final id = entry.key.toString();
+        final count = entry.value;
+        if (id.isNotEmpty && count is num && count > 0) {
+          restored[id] = count.toInt();
+        }
+      }
+      if (username.value == owner) unread.value = restored;
+    } catch (error) {
+      debugPrint('恢复未读消息数量失败：$error');
+    }
+  }
+
+  void _saveUnreadCounts() {
+    final owner = username.value;
+    if (owner.isEmpty) return;
+    final snapshot = Map<String, int>.from(unread.value);
+    final key = 'groupim.unread.$owner';
+    _unreadSaveQueue = _unreadSaveQueue.then((_) async {
+      if (username.value != owner) return;
+      final preferences = await SharedPreferences.getInstance();
+      if (username.value != owner) return;
+      if (snapshot.isEmpty) {
+        await preferences.remove(key);
+      } else {
+        await preferences.setString(key, jsonEncode(snapshot));
+      }
+    }).catchError((Object error) {
+      debugPrint('保存未读消息数量失败：$error');
+    });
   }
 
   Future<void> _loadLocalDeletedMessages() async {
@@ -1573,6 +1621,7 @@ class ChatController {
     final next = Map<String, int>.from(unread.value);
     next[peerId] = (next[peerId] ?? 0) + 1;
     unread.value = next;
+    _saveUnreadCounts();
   }
 
   void _mergeUniqueMessages(
