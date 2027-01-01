@@ -2181,7 +2181,8 @@ register_device(_, _) ->
 register_push_token(UserId, DeviceId, TokenType, PushToken)
         when is_binary(UserId), is_binary(DeviceId),
              byte_size(DeviceId) >= 8, byte_size(DeviceId) =< 128,
-             (TokenType =:= <<"fcm">> orelse TokenType =:= <<"voip">>),
+             (TokenType =:= <<"fcm">> orelse TokenType =:= <<"voip">> orelse
+              TokenType =:= <<"apns">>),
              is_binary(PushToken), byte_size(PushToken) >= 16,
              byte_size(PushToken) =< 4096 ->
     Now = erlang:system_time(millisecond),
