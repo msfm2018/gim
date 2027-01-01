@@ -2204,7 +2204,8 @@ register_push_token(_, _, _, _) ->
 
 unregister_push_token(UserId, DeviceId, TokenType)
         when is_binary(UserId), is_binary(DeviceId),
-             (TokenType =:= <<"fcm">> orelse TokenType =:= <<"voip">>) ->
+             (TokenType =:= <<"fcm">> orelse TokenType =:= <<"voip">> orelse
+              TokenType =:= <<"apns">>) ->
     Key = {UserId, DeviceId, TokenType},
     case mnesia:transaction(fun() ->
         mnesia:delete({push_devices, Key}),
