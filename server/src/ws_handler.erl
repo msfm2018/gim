@@ -828,7 +828,11 @@ send_private_group_message(GroupId, Content, State) ->
                             lists:foreach(
                                 fun(M) ->
                                     MemberId = maps:get(user_id, M),
-                                    chat_registry:send_to_except(MemberId, self(), Payload)
+                                    chat_registry:send_to_except(MemberId, self(), Payload),
+                                    case MemberId =:= UserId of
+                                        true -> ok;
+                                        false -> push_registry:send_to(MemberId, Payload)
+                                    end
                                 end, Members),
                             send_json(#{<<"type">> => <<"chat_sent">>,
                                         <<"room">> => <<"private_group">>,
@@ -894,6 +898,9 @@ save_and_send_direct(ToId, Content, State) ->
             },
 
             IsOnline = chat_registry:send_to(ToId, Payload),
+            %% The independent background channel delivers a native
+            %% notification when the recipient's mobile app is backgrounded.
+            _ = push_registry:send_to(ToId, Payload),
 
             case IsOnline of
                 true ->
