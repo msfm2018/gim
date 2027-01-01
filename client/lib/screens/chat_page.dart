@@ -38,6 +38,108 @@ const List<String> _weChatFontFallback = <String>[
   'WenQuanYi Micro Hei',
 ];
 
+class _MobileSwipeDelete extends StatefulWidget {
+  const _MobileSwipeDelete({
+    super.key,
+    required this.onDelete,
+    required this.child,
+  });
+
+  final VoidCallback onDelete;
+  final Widget child;
+
+  @override
+  State<_MobileSwipeDelete> createState() => _MobileSwipeDeleteState();
+}
+
+class _MobileSwipeDeleteState extends State<_MobileSwipeDelete> {
+  static const double _deleteWidth = 76;
+  double _offset = 0;
+  double _dragStartOffset = 0;
+  double _dragDistance = 0;
+
+  void _onDragStart(DragStartDetails details) {
+    _dragStartOffset = _offset;
+    _dragDistance = 0;
+  }
+
+  void _onDragUpdate(DragUpdateDetails details) {
+    _dragDistance += details.delta.dx;
+    setState(() {
+      _offset = (_dragStartOffset + _dragDistance)
+          .clamp(-_deleteWidth, 0)
+          .toDouble();
+    });
+  }
+
+  void _onDragEnd(DragEndDetails details, double tileWidth) {
+    final wasOpen = _dragStartOffset < 0;
+    final shouldOpen = wasOpen
+        ? _dragDistance < 30
+        : -_dragDistance >= tileWidth * 0.3;
+    setState(() => _offset = shouldOpen ? -_deleteWidth : 0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return ClipRect(
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: SizedBox(
+                    width: _deleteWidth,
+                    child: Material(
+                      color: const Color(0xFFFA5151),
+                      child: InkWell(
+                        onTap: widget.onDelete,
+                        child: const Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.delete_outline_rounded,
+                              color: Colors.white,
+                            ),
+                            SizedBox(height: 3),
+                            Text(
+                              '删除',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onHorizontalDragStart: _onDragStart,
+                onHorizontalDragUpdate: _onDragUpdate,
+                onHorizontalDragEnd: (details) =>
+                    _onDragEnd(details, constraints.maxWidth),
+                child: Transform.translate(
+                  offset: Offset(_offset, 0),
+                  child: Material(
+                    color: Theme.of(context).scaffoldBackgroundColor,
+                    child: widget.child,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
 class ChatPage extends StatefulWidget {
   const ChatPage({super.key});
 
@@ -1485,41 +1587,9 @@ class _ChatPageState extends State<ChatPage> {
                 final title = entry['title'].toString();
                 final message = lastMessages[id];
                 final count = unread[id] ?? 0;
-                return Dismissible(
+                return _MobileSwipeDelete(
                   key: ValueKey('mobile-conversation-$id'),
-                  direction: id == groupPeerId
-                      ? DismissDirection.none
-                      : DismissDirection.endToStart,
-                  background: Container(
-                    alignment: Alignment.centerRight,
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    color: const Color(0xFFFA5151),
-                    child: const Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.delete_outline_rounded, color: Colors.white),
-                        SizedBox(height: 3),
-                        Text(
-                          '删除',
-                          style: TextStyle(color: Colors.white, fontSize: 12),
-                        ),
-                      ],
-                    ),
-                  ),
-                  confirmDismiss: (_) async {
-                    return await LayerX.confirm(
-                          '仅从你的消息列表中删除“$title”，聊天记录和好友关系都会保留。',
-                          context: context,
-                          title: '删除会话？',
-                          yesText: '删除',
-                          noText: '取消',
-                          barrierDismissible: true,
-                        ) ==
-                        true;
-                  },
-                  onDismissed: (_) {
-                    unawaited(chat.hideConversationLocally(id));
-                  },
+                  onDelete: () => unawaited(chat.deleteConversationLocally(id)),
                   child: InkWell(
                   onTap: () => _selectAndClose(() {
                     if (id == groupPeerId) {
