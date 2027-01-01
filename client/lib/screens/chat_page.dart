@@ -827,9 +827,19 @@ class _ChatPageState extends State<ChatPage> {
                   unselectedFontSize: 11,
                   iconSize: 22,
                   items: [
-                    const BottomNavigationBarItem(
-                      icon: Icon(Icons.chat_bubble_outline),
-                      activeIcon: Icon(Icons.chat_bubble),
+                    BottomNavigationBarItem(
+                      icon: Obx(
+                        () => _navUnreadDot(
+                          const Icon(Icons.chat_bubble_outline),
+                          chat.unread.value.values.any((count) => count > 0),
+                        ),
+                      ),
+                      activeIcon: Obx(
+                        () => _navUnreadDot(
+                          const Icon(Icons.chat_bubble),
+                          chat.unread.value.values.any((count) => count > 0),
+                        ),
+                      ),
                       label: '消息',
                     ),
                     BottomNavigationBarItem(
@@ -2263,11 +2273,30 @@ class _ChatPageState extends State<ChatPage> {
             borderRadius: BorderRadius.circular(14),
           ),
         ),
-        icon: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Icon(icon, size: 23),
-            if (tooltip == '通讯录' && chat.pendingRequests.isNotEmpty)
+        icon: Obx(
+          () => Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Icon(icon, size: 23),
+              if (tooltip == '消息' &&
+                  chat.unread.value.values.any((count) => count > 0))
+                Positioned(
+                  right: -7,
+                  top: -6,
+                  child: Container(
+                    width: 9,
+                    height: 9,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFA5151),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: const Color(0xFFE7E7E7),
+                        width: 1.5,
+                      ),
+                    ),
+                  ),
+                ),
+              if (tooltip == '通讯录' && chat.pendingRequests.isNotEmpty)
               Positioned(
                 right: -8,
                 top: -7,
@@ -2303,6 +2332,30 @@ class _ChatPageState extends State<ChatPage> {
       ),
     );
   }
+
+  Widget _navUnreadDot(Widget child, bool show) => Stack(
+    clipBehavior: Clip.none,
+    children: [
+      child,
+      if (show)
+        Positioned(
+          right: -5,
+          top: -3,
+          child: Container(
+            width: 9,
+            height: 9,
+            decoration: BoxDecoration(
+              color: const Color(0xFFFA5151),
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: Theme.of(context).colorScheme.surface,
+                width: 1.5,
+              ),
+            ),
+          ),
+        ),
+    ],
+  );
 
   Widget _desktopChatHeader() {
     return Obx(() {
@@ -4513,7 +4566,7 @@ class _ChatPageState extends State<ChatPage> {
                             color: Color(0xFF16864A),
                           ),
                         ),
-                        unreadCount: 0,
+                        unreadCount: unreadMap[groupPeerId] ?? 0,
                         onTap: () => _selectAndClose(chat.selectGroup),
                       ),
                       const Divider(height: 1),
@@ -4605,7 +4658,7 @@ class _ChatPageState extends State<ChatPage> {
                               radius: 18,
                               child: Icon(Icons.groups_2_outlined, size: 19),
                             ),
-                            unreadCount: 0,
+                            unreadCount: unreadMap[id] ?? 0,
                             onTap: () =>
                                 _selectAndClose(() => chat.selectFriend(id)),
                             trailing: PopupMenuButton<String>(
