@@ -46,6 +46,10 @@ class ChatController {
         if (call.method == 'onToken' && call.arguments is String) {
           _apnsToken = call.arguments as String;
           _registerApnsToken();
+        } else if (call.method == 'onNotificationTap' && call.arguments is Map) {
+          _handleExternalChatOpen(
+            Map<String, dynamic>.from(call.arguments as Map),
+          );
         }
       });
     }
@@ -403,28 +407,52 @@ class ChatController {
   }
 
   void _handleExternalChatOpen(Map<String, dynamic> action) {
-    final peerId = action['peer_id']?.toString() ?? '';
-    if (peerId.isEmpty) return;
-    if (!connected.value) {
-      _pendingExternalChatOpen = action;
-      return;
+    final nested = action['groupim'];
+    final payload = nested is Map
+        ? Map<String, dynamic>.from(nested)
+        : action;
+    final room = payload['room']?.toString() ?? 'direct';
+    final peerId = payload['peer_id']?.toString() ?? '';
+    final groupId = payload['group_id']?.toString() ?? '';
+    if (room == 'group') {
+      if (!connected.value) {
+        _pendingExternalChatOpen = action;
+        return;
+      }
+      selectGroup();
+    } else {
+      final targetId = room == 'private_group' ? groupId : peerId;
+      if (targetId.isEmpty) return;
+      if (!connected.value) {
+        _pendingExternalChatOpen = action;
+        return;
+      }
+      selectFriend(targetId);
     }
-    selectFriend(peerId);
     _pendingExternalChatOpen = null;
-    unawaited(_pushChannel.invokeMethod<void>('ackPendingChatNotification'));
+    if (_isAndroid) {
+      unawaited(_pushChannel.invokeMethod<void>('ackPendingChatNotification'));
+    } else if (_isIos) {
+      unawaited(_apnsChannel.invokeMethod<void>('consumePendingNotificationTap'));
+    }
   }
 
   Future<void> _consumePendingExternalChatOpen() async {
-    if (!_isAndroid) return;
     final local = _pendingExternalChatOpen;
     if (local != null) {
       _handleExternalChatOpen(local);
       return;
     }
     try {
-      final action = await _pushChannel.invokeMapMethod<String, dynamic>(
-        'consumePendingChatNotification',
-      );
+      final action = _isAndroid
+          ? await _pushChannel.invokeMapMethod<String, dynamic>(
+              'consumePendingChatNotification',
+            )
+          : _isIos
+              ? await _apnsChannel.invokeMapMethod<String, dynamic>(
+                  'consumePendingNotificationTap',
+                )
+              : null;
       if (action != null) _handleExternalChatOpen(action);
     } catch (error) {
       debugPrint('读取系统消息通知操作失败：$error');
