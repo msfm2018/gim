@@ -5268,6 +5268,19 @@ class _ChatPageState extends State<ChatPage> {
         border: Border(left: BorderSide(color: Theme.of(context).dividerColor)),
       ),
       child: Obx(() {
+        final paletteColor = DesktopWindowTheme.backgroundColor.value;
+        final panelColor = DesktopWindowTheme.conversationPanelColor;
+        final panelTextColor = panelColor.computeLuminance() > 0.45
+            ? const Color(0xFF202124)
+            : const Color(0xFFF2F2F2);
+        final panelSecondaryTextColor = panelColor.computeLuminance() > 0.45
+            ? const Color(0xFF596273)
+            : const Color(0xFFD4DCE5);
+        final searchFillColor = Color.lerp(
+          Colors.white,
+          paletteColor,
+          paletteColor.computeLuminance() > 0.45 ? 0.22 : 0.48,
+        )!;
         final members = <Map<String, dynamic>>[
           {
             'user_id': chat.username.value,
@@ -5289,12 +5302,34 @@ class _ChatPageState extends State<ChatPage> {
           padding: const EdgeInsets.all(16),
           children: [
             TextField(
+              style: TextStyle(color: panelTextColor, fontSize: 13),
+              cursorColor: panelTextColor,
               decoration: InputDecoration(
                 hintText: '搜索群成员',
-                prefixIcon: const Icon(Icons.search, size: 20),
+                hintStyle: TextStyle(color: panelSecondaryTextColor),
+                prefixIcon: Icon(
+                  Icons.search,
+                  size: 20,
+                  color: panelSecondaryTextColor,
+                ),
                 isDense: true,
+                filled: true,
+                fillColor: searchFillColor,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(6),
+                  borderSide: BorderSide(
+                    color: panelSecondaryTextColor.withValues(alpha: 0.35),
+                  ),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(6),
+                  borderSide: BorderSide(
+                    color: panelSecondaryTextColor.withValues(alpha: 0.35),
+                  ),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(6),
+                  borderSide: BorderSide(color: panelTextColor, width: 1.2),
                 ),
               ),
               onChanged: (value) => _desktopGroupMemberQuery.value = value,
@@ -5302,13 +5337,18 @@ class _ChatPageState extends State<ChatPage> {
             const SizedBox(height: 16),
             Text(
               '当前在线 ${members.length} 人',
-              style: const TextStyle(fontSize: 12, color: Color(0xFF8993A3)),
+              style: TextStyle(fontSize: 12, color: panelSecondaryTextColor),
             ),
             const SizedBox(height: 12),
             if (chat.publicGroupMembersLoading.value && members.length == 1)
               const Center(child: CircularProgressIndicator())
             else if (visible.isEmpty)
-              const Center(child: Text('未找到成员'))
+              Center(
+                child: Text(
+                  '未找到成员',
+                  style: TextStyle(color: panelSecondaryTextColor),
+                ),
+              )
             else
               GridView.builder(
                 shrinkWrap: true,
@@ -5377,7 +5417,10 @@ class _ChatPageState extends State<ChatPage> {
                           name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 11),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: panelTextColor,
+                          ),
                         ),
                       ],
                     ),
@@ -5388,20 +5431,32 @@ class _ChatPageState extends State<ChatPage> {
               TextButton(
                 onPressed: () => _desktopGroupMembersExpanded.value =
                     !_desktopGroupMembersExpanded.value,
-                child: Text(_desktopGroupMembersExpanded.value ? '收起' : '查看更多'),
+                child: Text(
+                  _desktopGroupMembersExpanded.value ? '收起' : '查看更多',
+                  style: TextStyle(color: panelTextColor),
+                ),
               ),
             const Divider(height: 32),
-            const Text('群聊名称', style: TextStyle(fontSize: 14)),
+            Text(
+              '群聊名称',
+              style: TextStyle(fontSize: 14, color: panelTextColor),
+            ),
             const SizedBox(height: 8),
             ListTile(
               dense: true,
               contentPadding: EdgeInsets.zero,
-              title: Text(chat.publicGroupName.value),
+              title: Text(
+                chat.publicGroupName.value,
+                style: TextStyle(color: panelTextColor),
+              ),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => _editPublicGroupField(false),
             ),
             const Divider(height: 32),
-            const Text('群公告', style: TextStyle(fontSize: 14)),
+            Text(
+              '群公告',
+              style: TextStyle(fontSize: 14, color: panelTextColor),
+            ),
             const SizedBox(height: 8),
             ListTile(
               dense: true,
@@ -5410,6 +5465,7 @@ class _ChatPageState extends State<ChatPage> {
                 chat.publicGroupAnnouncement.value.isEmpty
                     ? '暂无群公告'
                     : chat.publicGroupAnnouncement.value,
+                style: TextStyle(color: panelTextColor),
               ),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => _editPublicGroupField(true),
