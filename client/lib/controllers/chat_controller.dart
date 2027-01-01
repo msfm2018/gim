@@ -1449,6 +1449,33 @@ class ChatController {
     final combined = prepend
         ? [...incoming, ...current]
         : [...current, ...incoming];
+
+    // Replace a pending local echo with its server-confirmed counterpart.
+    // Match one-to-one so two identical messages sent separately stay separate.
+    for (final serverMessage in incoming) {
+      if (serverMessage.messageId == null || serverMessage.messageId!.isEmpty) {
+        continue;
+      }
+      var matchIndex = -1;
+      var closestDelta = 120001;
+      for (var i = 0; i < combined.length; i++) {
+        final local = combined[i];
+        if (local.messageId != null ||
+            local.from != serverMessage.from ||
+            local.to != serverMessage.to ||
+            local.peerId != serverMessage.peerId ||
+            local.message != serverMessage.message) {
+          continue;
+        }
+        final delta = (local.timestamp - serverMessage.timestamp).abs();
+        if (delta <= 120000 && delta < closestDelta) {
+          matchIndex = i;
+          closestDelta = delta;
+        }
+      }
+      if (matchIndex >= 0) combined[matchIndex] = serverMessage;
+    }
+
     final seen = <String>{};
     final unique = <ChatMessage>[];
     for (final item in combined) {
@@ -1480,7 +1507,7 @@ class ChatController {
           item.to == to &&
           item.messageId == null &&
           (item.timestamp - serverTimestamp).abs() <= 120000) {
-        messages[i] = ChatMessage(
+        final confirmedMessage = ChatMessage(
           from: item.from,
           to: item.to,
           peerId: item.peerId,
@@ -1488,6 +1515,9 @@ class ChatController {
           timestamp: serverTimestamp,
           messageId: messageId,
         );
+        messages[i] = confirmedMessage;
+        // Persist the server ID and timestamp, replacing the pending local row.
+        unawaited(_localMessages.save(username.value, [confirmedMessage]));
         return;
       }
     }
