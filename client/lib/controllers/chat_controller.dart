@@ -1836,6 +1836,24 @@ class ChatController {
           unawaited(_finishCall());
           break;
 
+        case 'unread_sync':
+          final synced = <String, int>{};
+          for (final item in data['counts'] as List? ?? const []) {
+            if (item is! Map) continue;
+            final room = item['room']?.toString() ?? '';
+            final conversationId = item['conversation_id']?.toString() ?? '';
+            final count = item['unread_count'];
+            final peerId = room == 'group'
+                ? groupPeerId
+                : conversationId;
+            if (peerId.isNotEmpty && count is num && count > 0) {
+              synced[peerId] = count.toInt();
+            }
+          }
+          unread.value = synced;
+          _saveUnreadCounts();
+          break;
+
         case 'chat_read':
           final room = data['room']?.toString() ?? '';
           final conversationId = data['conversation_id']?.toString() ?? '';
@@ -1874,6 +1892,7 @@ class ChatController {
           if (auth != null && !auth.isCompleted) auth.complete(true);
           connected.value = true;
           status.value = '连接成功';
+          _ws?.sendJson({'type': 'unread_sync_request'});
           requestOnlineList();
           requestPrivateGroups();
           requestGroupInvites();
