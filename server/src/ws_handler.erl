@@ -124,6 +124,54 @@ handle_msg(
     }, State);
 
 handle_msg(
+    #{<<"type">> := <<"chat_read">>} = Data,
+    State
+) ->
+    UserId = maps:get(user_id, State),
+    Room = maps:get(<<"room">>, Data, <<>>),
+    ConversationId = case Room of
+        <<"direct">> -> maps:get(<<"peer_id">>, Data, <<>>);
+        <<"private_group">> -> maps:get(<<"group_id">>, Data, <<>>);
+        <<"group">> -> ?GROUP_ID;
+        _ -> <<>>
+    end,
+    Timestamp = maps:get(<<"timestamp">>, Data, -1),
+    EncodedId = maps:get(<<"message_id">>, Data, <<>>),
+    try
+        MessageId = base64:decode(EncodedId),
+        Authorized = case Room of
+            <<"direct">> -> chat_db:are_friends(UserId, ConversationId);
+            <<"private_group">> -> chat_db:is_group_member(ConversationId, UserId);
+            <<"group">> -> true;
+            _ -> false
+        end,
+        case Authorized andalso is_binary(ConversationId)
+             andalso byte_size(ConversationId) > 0
+             andalso is_integer(Timestamp) andalso Timestamp >= 0
+             andalso byte_size(MessageId) =:= 16 of
+            true ->
+                case chat_db:mark_conversation_read(
+                        UserId, Room, ConversationId, Timestamp, MessageId,
+                        maps:get(device_id, State, <<"legacy_device">>)) of
+                    ok ->
+                        Update = #{<<"type">> => <<"chat_read">>,
+                                   <<"room">> => Room,
+                                   <<"conversation_id">> => ConversationId,
+                                   <<"timestamp">> => Timestamp,
+                                   <<"message_id">> => EncodedId},
+                        _ = chat_registry:send_to_except(UserId, self(), Update),
+                        send_json(Update#{<<"type">> => <<"chat_read_ack">>}, State);
+                    {error, Reason} ->
+                        io:format("[WS] 已读游标更新失败: ~p~n", [Reason]),
+                        send_error(<<"已读状态更新失败">>, State)
+                end;
+            false -> send_error(<<"已读确认参数无效或无权访问会话">>, State)
+        end
+    catch
+        _:_ -> send_error(<<"已读确认消息格式无效">>, State)
+    end;
+
+handle_msg(
     #{<<"type">> := <<"push_token_register">>,
       <<"token_type">> := <<"apns">>,
       <<"push_token">> := PushToken},
