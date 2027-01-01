@@ -1546,6 +1546,26 @@ class ChatController {
 
   /// Delete this device's local conversation and message history only.
   /// The server-side friendship and the other user's data are not changed.
+  /// Hide a conversation from this account's message list; keep its history.
+  /// This is used by the existing group and desktop menu actions.
+  Future<void> hideConversationLocally(String friendId) async {
+    final owner = username.value;
+    final id = friendId.trim();
+    if (owner.isEmpty || id.isEmpty || hiddenConversationIds.contains(id)) return;
+    hiddenConversationIds.add(id);
+    conversationIds.remove(id);
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setStringList(
+      'groupim.hidden_conversations.$owner',
+      hiddenConversationIds.value.toList(growable: false),
+    );
+    await _conversationStore.removeConversation(owner, id);
+    final current = Map<String, ChatMessage>.from(conversationLastMessages.value);
+    current.remove(id);
+    conversationLastMessages.value = current;
+    if (selectedFriend.value == id) selectGroup();
+  }
+
   Future<void> deleteConversationLocally(String friendId) async {
     final owner = username.value;
     final id = friendId.trim();
