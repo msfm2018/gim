@@ -3642,6 +3642,7 @@ class _ChatPageState extends State<ChatPage> {
                             );
                             if (confirmed == true) {
                               chat.removeFriend(id);
+                              _desktopContactProfileId.value = null;
                             }
                           },
                           child: _DesktopContactRow(
