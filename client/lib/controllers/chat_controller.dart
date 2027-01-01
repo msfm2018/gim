@@ -1544,23 +1544,36 @@ class ChatController {
     }
   }
 
-  /// Hide a conversation from this account's message list; keep the contact and friendship.
-  Future<void> hideConversationLocally(String friendId) async {
+  /// Delete this device's local conversation and message history only.
+  /// The server-side friendship and the other user's data are not changed.
+  Future<void> deleteConversationLocally(String friendId) async {
     final owner = username.value;
     final id = friendId.trim();
-    if (owner.isEmpty || id.isEmpty || hiddenConversationIds.contains(id)) return;
-    hiddenConversationIds.add(id);
+    if (owner.isEmpty || id.isEmpty || id == groupPeerId) return;
+
+    if (selectedFriend.value == id) selectGroup();
     conversationIds.remove(id);
+    hiddenConversationIds.remove(id);
+
     final preferences = await SharedPreferences.getInstance();
+    if (username.value != owner) return;
     await preferences.setStringList(
       'groupim.hidden_conversations.$owner',
       hiddenConversationIds.value.toList(growable: false),
     );
     await _conversationStore.removeConversation(owner, id);
-    final current = Map<String, ChatMessage>.from(conversationLastMessages.value);
-    current.remove(id);
-    conversationLastMessages.value = current;
-    if (selectedFriend.value == id) selectGroup();
+    await _localMessages.deleteConversation(owner, id);
+
+    final latest = Map<String, ChatMessage>.from(conversationLastMessages.value)
+      ..remove(id);
+    conversationLastMessages.value = latest;
+
+    final nextUnread = Map<String, int>.from(unread.value)..remove(id);
+    unread.value = nextUnread;
+    _saveUnreadCounts();
+
+    messages.removeWhere((message) => message.peerId == id);
+    await _conversationStore.saveConversationIds(owner, conversationIds.value);
   }
 
   Future<void> deleteMessageLocally(ChatMessage message) async {
