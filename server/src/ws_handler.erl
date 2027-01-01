@@ -861,7 +861,9 @@ send_private_group_message(GroupId, Content, State) ->
                                     chat_registry:send_to_except(MemberId, self(), Payload),
                                     case MemberId =:= UserId of
                                         true -> ok;
-                                        false -> push_registry:send_to(MemberId, Payload)
+                                        false ->
+                                            push_registry:send_to(MemberId, Payload),
+                                            apns_push:send_user(MemberId, Payload)
                                     end
                                 end, Members),
                             send_json(#{<<"type">> => <<"chat_sent">>,
@@ -931,6 +933,7 @@ save_and_send_direct(ToId, Content, State) ->
             %% The independent background channel delivers a native
             %% notification when the recipient's mobile app is backgrounded.
             _ = push_registry:send_to(ToId, Payload),
+            _ = apns_push:send_user(ToId, Payload),
 
             case IsOnline of
                 true ->
