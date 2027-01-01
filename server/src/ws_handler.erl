@@ -788,8 +788,9 @@ send_group_message(Content, State) ->
                 <<"timestamp">> => Timestamp
             },
 
-            %% 广播给所有其他在线用户
+            %% Broadcast to active chat sessions and background push sockets.
             chat_registry:broadcast(Payload),
+            _ = push_registry:broadcast_except(UserId, Payload),
 
             %% 给发送者确认
             send_json(#{
