@@ -91,4 +91,13 @@ class LocalMessageStore {
     await (await _db).delete('messages', where: 'owner = ? AND peer = ? AND message_key = ?',
       whereArgs: [owner, m.peerId, key(m)]);
   }
+
+  Future<void> deleteConversation(String owner, String peer) async {
+    if (owner.isEmpty || peer.isEmpty) return;
+    await (await _db).delete(
+      'messages',
+      where: 'owner = ? AND peer = ?',
+      whereArgs: [owner, peer],
+    );
+  }
 }
