@@ -63,6 +63,7 @@ class ChatController {
 
   String? _apnsToken;
   bool _apnsPermissionRequested = false;
+  Completer<void>? _apnsUnregisterCompleter;
 
   Future<void> _initializeIosApns() async {
     if (!_isIos || _apnsPermissionRequested) return;
@@ -84,6 +85,7 @@ class ChatController {
     if (!_isIos || !connected.value || value == null || value.isEmpty) return;
     try {
       final deviceId = await _getOrCreateDeviceId();
+      if (!connected.value || _apnsToken != value) return;
       _ws?.sendJson({
         'type': 'push_token_register',
         'token_type': 'apns',
@@ -92,6 +94,25 @@ class ChatController {
       });
     } catch (error) {
       debugPrint('注册 iOS APNs 设备令牌失败：$error');
+    }
+  }
+
+  Future<void> _unregisterApnsToken() async {
+    if (!_isIos || !connected.value) return;
+    final pending = Completer<void>();
+    _apnsUnregisterCompleter = pending;
+    try {
+      _ws?.sendJson({
+        'type': 'push_token_unregister',
+        'token_type': 'apns',
+      });
+      await pending.future.timeout(const Duration(seconds: 2));
+    } catch (error) {
+      debugPrint('注销 iOS APNs 设备令牌失败或等待确认超时：$error');
+    } finally {
+      if (identical(_apnsUnregisterCompleter, pending)) {
+        _apnsUnregisterCompleter = null;
+      }
     }
   }
 
@@ -1740,6 +1761,27 @@ class ChatController {
           unawaited(_finishCall());
           break;
 
+        case 'push_token_registered':
+          if (data['token_type'] == 'apns') {
+            debugPrint('[GroupIM-APNs] 设备令牌注册成功');
+          }
+          break;
+
+        case 'push_token_unregistered':
+          final pendingUnregister = _apnsUnregisterCompleter;
+          if (pendingUnregister != null && !pendingUnregister.isCompleted) {
+            pendingUnregister.complete();
+          }
+          break;
+
+        case 'push_token_failed':
+          final pendingUnregister = _apnsUnregisterCompleter;
+          if (pendingUnregister != null && !pendingUnregister.isCompleted) {
+            pendingUnregister.completeError(StateError('服务端拒绝注销 APNs 令牌'));
+          }
+          debugPrint('[GroupIM-APNs] 服务端令牌操作失败');
+          break;
+
         case 'welcome':
           final auth = _authCompleter;
           if (auth != null && !auth.isCompleted) auth.complete(true);
@@ -2499,6 +2541,11 @@ class ChatController {
         'clearPersistentSession=$clearPersistentSession stopPushConnection=$stopPushConnection '
         'revokeServerSession=$revokeServerSession');
     if (stopPushConnection) await _stopAndroidPushConnection();
+    // Only an explicit logout removes this device's APNs token. Ordinary
+    // disconnects (network loss/background lifecycle) must keep it registered.
+    if (clearPersistentSession && revokeServerSession) {
+      await _unregisterApnsToken();
+    }
     if (clearPersistentSession) {
       try {
         await _authSessionStore.clearSession();
