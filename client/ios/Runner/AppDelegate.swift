@@ -23,7 +23,36 @@ import UserNotifications
         binaryMessenger: registrar.messenger()
       )
       apnsChannel = channel
-      registrar.addMethodCallDelegate(self, channel: channel)
+      channel.setMethodCallHandler { call, result in
+        guard call.method == "requestPermission" || call.method == "getToken" else {
+          result(FlutterMethodNotImplemented)
+          return
+        }
+
+        if call.method == "getToken" {
+          result(UserDefaults.standard.string(forKey: "groupim.apns.device_token"))
+          return
+        }
+
+        UNUserNotificationCenter.current().requestAuthorization(
+          options: [.alert, .badge, .sound]
+        ) { granted, error in
+          DispatchQueue.main.async {
+            if let error = error {
+              result(FlutterError(
+                code: "APNS_PERMISSION_FAILED",
+                message: error.localizedDescription,
+                details: nil
+              ))
+              return
+            }
+            if granted {
+              UIApplication.shared.registerForRemoteNotifications()
+            }
+            result(granted)
+          }
+        }
+      }
     }
   }
 
@@ -43,34 +72,4 @@ import UserNotifications
     NSLog("[GroupIM-APNs] Remote notification registration failed: %@", error.localizedDescription)
   }
 
-  override func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
-    guard call.method == "requestPermission" || call.method == "getToken" else {
-      result(FlutterMethodNotImplemented)
-      return
-    }
-
-    if call.method == "getToken" {
-      result(UserDefaults.standard.string(forKey: "groupim.apns.device_token"))
-      return
-    }
-
-    UNUserNotificationCenter.current().requestAuthorization(
-      options: [.alert, .badge, .sound]
-    ) { granted, error in
-      DispatchQueue.main.async {
-        if let error = error {
-          result(FlutterError(
-            code: "APNS_PERMISSION_FAILED",
-            message: error.localizedDescription,
-            details: nil
-          ))
-          return
-        }
-        if granted {
-          UIApplication.shared.registerForRemoteNotifications()
-        }
-        result(granted)
-      }
-    }
-  }
 }
