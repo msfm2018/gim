@@ -2400,21 +2400,32 @@ class _ChatPageState extends State<ChatPage> {
                 ],
               ),
             ),
-            if (isGroup && id != groupPeerId)
-              IconButton(
-                tooltip: '群成员与管理',
-                onPressed: () => _showGroupMembersDialog(id),
-                icon: Icon(Icons.people_outline_rounded, color: actionColor),
-              ),
-            if (id == groupPeerId)
-              IconButton(
-                tooltip: '群聊资料',
-                onPressed: () {
-                  _desktopGroupInfoOpen.value = !_desktopGroupInfoOpen.value;
-                  if (_desktopGroupInfoOpen.value)
-                    chat.requestPublicGroupMembers();
-                },
+            if (isGroup)
+              PopupMenuButton<String>(
+                tooltip: '更多',
                 icon: Icon(Icons.more_horiz_rounded, color: actionColor),
+                onSelected: (action) {
+                  if (action == 'members' && id != groupPeerId) {
+                    _showGroupMembersDialog(id);
+                  } else if (action == 'group_info' && id == groupPeerId) {
+                    _desktopGroupInfoOpen.value = !_desktopGroupInfoOpen.value;
+                    if (_desktopGroupInfoOpen.value) {
+                      chat.requestPublicGroupMembers();
+                    }
+                  }
+                },
+                itemBuilder: (_) => [
+                  if (id != groupPeerId)
+                    const PopupMenuItem(
+                      value: 'members',
+                      child: Text('群成员与管理'),
+                    ),
+                  if (id == groupPeerId)
+                    const PopupMenuItem(
+                      value: 'group_info',
+                      child: Text('群聊资料'),
+                    ),
+                ],
               ),
             if (!isGroup && isFriend) ...[
               IconButton(
@@ -2431,16 +2442,7 @@ class _ChatPageState extends State<ChatPage> {
                 ),
               ),
             ],
-                        IconButton(
-              tooltip: '刷新在线列表',
-              onPressed: chat.requestOnlineList,
-              icon: Icon(Icons.refresh_rounded, color: actionColor),
-            ),
-            IconButton(
-              tooltip: '创建私有群组',
-              onPressed: _showCreateGroupDialog,
-              icon: Icon(Icons.group_add_outlined, color: actionColor),
-            ),
+            
           ],
         ),
       );
