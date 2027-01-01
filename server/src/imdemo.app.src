@@ -7,6 +7,11 @@
       kernel,
       stdlib,
       crypto,
+      ssl,
+      public_key,
+      inets,
+      gun,
+      jose,
       cowboy,
       mysql
     ]},
@@ -28,7 +33,9 @@
            {upload_rate_limit_ip_max, 60},
            {upload_reservation_ttl_ms, 3600000},
            {upload_orphan_ttl_ms, 86400000},
-           {upload_cleanup_interval_ms, 300000}]},
+           {upload_cleanup_interval_ms, 300000},
+           {apns_enabled, false},
+           {apns_environment, production}]},
     {modules, []},
     {licenses, ["Apache-2.0"]},
     {links, []}
