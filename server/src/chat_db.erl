@@ -56,6 +56,7 @@
     register_push_token/4,
     unregister_push_token/3,
     list_push_tokens/1,
+    list_all_push_tokens/0,
     pending_deliveries/5,
     ack_delivery/2,
     ack_delivery/3,
@@ -2232,6 +2233,22 @@ list_push_tokens(UserId) when is_binary(UserId) ->
     end;
 list_push_tokens(_) ->
     {error, invalid_user_id}.
+
+%% Return registered push tokens for server-side public-group fan-out only.
+%% Callers must filter by token type and exclude the sender.
+list_all_push_tokens() ->
+    case mnesia:transaction(fun() ->
+        mnesia:foldl(
+            fun({push_devices, _Key, UserId, DeviceId, TokenType,
+                 PushToken, UpdatedAt}, Acc) ->
+                [#{user_id => UserId, device_id => DeviceId,
+                   token_type => TokenType, push_token => PushToken,
+                   updated_at => UpdatedAt} | Acc]
+            end, [], push_devices)
+    end) of
+        {atomic, Tokens} -> {ok, Tokens};
+        {aborted, Reason} -> {error, Reason}
+    end.
 
 pending_deliveries(UserId, DeviceId, Limit, AfterTs, AfterId)
         when is_binary(UserId), is_binary(DeviceId),
