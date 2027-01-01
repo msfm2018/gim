@@ -28,13 +28,53 @@ class LocalMessageStore {
 
   Future<void> save(String owner, Iterable<ChatMessage> items) async {
     final db = await _db;
-    final batch = db.batch();
-    for (final m in items) {
-      batch.insert('messages', {'owner': owner, 'peer': m.peerId, 'message_key': key(m),
-        'from_id': m.from, 'to_id': m.to, 'body': m.message, 'ts': m.timestamp,
-        'message_id': m.messageId}, conflictAlgorithm: ConflictAlgorithm.replace);
-    }
-    await batch.commit(noResult: true);
+    await db.transaction((txn) async {
+      for (final m in items) {
+        // A server-confirmed message may be the same message as an earlier
+        // optimistic local echo. Reconcile the closest pending row before
+        // inserting the canonical server record. Each row can match only once.
+        if (m.messageId?.isNotEmpty == true) {
+          final candidates = await txn.rawQuery(
+            'SELECT message_key FROM messages '
+            'WHERE owner = ? AND peer = ? AND from_id = ? AND to_id = ? '
+            'AND body = ? AND message_id IS NULL '
+            'AND ts BETWEEN ? AND ? '
+            'ORDER BY ABS(ts - ?) ASC LIMIT 1',
+            [
+              owner,
+              m.peerId,
+              m.from,
+              m.to,
+              m.message,
+              m.timestamp - 120000,
+              m.timestamp + 120000,
+              m.timestamp,
+            ],
+          );
+          if (candidates.isNotEmpty) {
+            await txn.delete(
+              'messages',
+              where: 'owner = ? AND peer = ? AND message_key = ?',
+              whereArgs: [owner, m.peerId, candidates.first['message_key']],
+            );
+          }
+        }
+        await txn.insert(
+          'messages',
+          {
+            'owner': owner,
+            'peer': m.peerId,
+            'message_key': key(m),
+            'from_id': m.from,
+            'to_id': m.to,
+            'body': m.message,
+            'ts': m.timestamp,
+            'message_id': m.messageId,
+          },
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+    });
   }
 
   Future<List<ChatMessage>> page(String owner, String peer, {int? before, int limit = 30}) async {
