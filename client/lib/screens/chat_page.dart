@@ -2401,31 +2401,19 @@ class _ChatPageState extends State<ChatPage> {
               ),
             ),
             if (isGroup)
-              PopupMenuButton<String>(
-                tooltip: '更多',
-                icon: Icon(Icons.more_horiz_rounded, color: actionColor),
-                onSelected: (action) {
-                  if (action == 'members' && id != groupPeerId) {
-                    _showGroupMembersDialog(id);
-                  } else if (action == 'group_info' && id == groupPeerId) {
+              IconButton(
+                tooltip: id == groupPeerId ? '群聊资料' : '群成员与管理',
+                onPressed: () {
+                  if (id == groupPeerId) {
                     _desktopGroupInfoOpen.value = !_desktopGroupInfoOpen.value;
                     if (_desktopGroupInfoOpen.value) {
                       chat.requestPublicGroupMembers();
                     }
+                  } else {
+                    _showGroupMembersDialog(id);
                   }
                 },
-                itemBuilder: (_) => [
-                  if (id != groupPeerId)
-                    const PopupMenuItem(
-                      value: 'members',
-                      child: Text('群成员与管理'),
-                    ),
-                  if (id == groupPeerId)
-                    const PopupMenuItem(
-                      value: 'group_info',
-                      child: Text('群聊资料'),
-                    ),
-                ],
+                icon: Icon(Icons.more_horiz_rounded, color: actionColor),
               ),
             if (!isGroup && isFriend) ...[
               IconButton(
