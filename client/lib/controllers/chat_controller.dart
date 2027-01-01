@@ -27,6 +27,7 @@ import '../services/webrtc_call_service.dart';
 class ChatController {
   static final ChatController instance = ChatController();
   static const MethodChannel _pushChannel = MethodChannel('groupim/push_connection');
+  static const MethodChannel _apnsChannel = MethodChannel('groupim/apns');
 
   ChatController() {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
@@ -37,11 +38,55 @@ class ChatController {
           );
         }
       });
+    } else if (_isIos) {
+      _apnsChannel.setMethodCallHandler((call) async {
+        if (call.method == 'onToken' && call.arguments is String) {
+          _apnsToken = call.arguments as String;
+          _registerApnsToken();
+        }
+      });
     }
   }
 
   bool get _isAndroid =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  bool get _isIos =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+
+  String? _apnsToken;
+  bool _apnsPermissionRequested = false;
+
+  Future<void> _initializeIosApns() async {
+    if (!_isIos || _apnsPermissionRequested) return;
+    _apnsPermissionRequested = true;
+    try {
+      await _apnsChannel.invokeMethod<bool>('requestPermission');
+      final stored = await _apnsChannel.invokeMethod<String>('getToken');
+      if (stored != null && stored.isNotEmpty) {
+        _apnsToken = stored;
+        _registerApnsToken();
+      }
+    } catch (error) {
+      debugPrint('初始化 iOS APNs 推送失败：$error');
+    }
+  }
+
+  Future<void> _registerApnsToken() async {
+    final value = _apnsToken;
+    if (!_isIos || !connected.value || value == null || value.isEmpty) return;
+    try {
+      final deviceId = await _getOrCreateDeviceId();
+      _ws?.sendJson({
+        'type': 'push_token_register',
+        'token_type': 'apns',
+        'push_token': value,
+        'device_id': deviceId,
+      });
+    } catch (error) {
+      debugPrint('注册 iOS APNs 设备令牌失败：$error');
+    }
+  }
 
   Completer<bool>? _authCompleter;
   Map<String, dynamic>? _pendingExternalCallAction;
@@ -1642,6 +1687,10 @@ class ChatController {
           requestOnlineList();
           requestPrivateGroups();
           requestGroupInvites();
+          if (_isIos) {
+            unawaited(_initializeIosApns());
+            unawaited(_registerApnsToken());
+          }
           unawaited(_consumePendingExternalCallAction());
           break;
 
