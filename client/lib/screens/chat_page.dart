@@ -1520,19 +1520,22 @@ class _ChatPageState extends State<ChatPage> {
                   onDismissed: (_) {
                     unawaited(chat.hideConversationLocally(id));
                   },
-                  child: InkWell(
-                  onTap: () => _selectAndClose(() {
-                    if (id == groupPeerId) {
-                      chat.selectGroup();
-                    } else {
-                      chat.selectFriend(id);
-                    }
-                  }),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 16,
                       vertical: 11,
                     ),
+                    child: InkWell(
+                      onTap: () {
+                        _selectAndClose(() {
+                          if (id == groupPeerId) {
+                            chat.selectGroup();
+                          } else {
+                            chat.selectFriend(id);
+                          }
+                        });
+                      },
+                      child: Row(
                     child: Row(
                       children: [
                         _mobileAvatar(
@@ -1677,6 +1680,9 @@ class _ChatPageState extends State<ChatPage> {
                       ],
                     ),
                   ),
+                    ),
+                  ),
+                ),
                   ),
                 ),
               },
