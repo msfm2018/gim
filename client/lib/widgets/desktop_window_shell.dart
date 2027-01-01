@@ -184,7 +184,7 @@ class _DesktopWindowShellState extends State<DesktopWindowShell> {
   Widget _buildTitleBar() {
     final window = _window!;
     return Obx(() => Container(
-        height: 42,
+        height: 34,
         color: DesktopWindowTheme.backgroundColor.value,
         child: Row(
           children: [
@@ -294,7 +294,7 @@ class _WindowControlButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       width: 46,
-      height: 42,
+      height: 34,
       child: Tooltip(
         message: tooltip,
         child: Material(
