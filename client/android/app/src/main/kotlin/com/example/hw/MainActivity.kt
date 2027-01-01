@@ -18,6 +18,12 @@ class MainActivity : FlutterActivity() {
     private var pushChannel: MethodChannel? = null
     private var isVideoCallActive = false
     private var pendingCallAction: Map<String, String>? = null
+    private var pendingChatNotification: Map<String, String>? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        pendingChatNotification = chatNotificationFromIntent(intent)
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -142,6 +148,12 @@ class MainActivity : FlutterActivity() {
                     }
                     result.success(null)
                 }
+                "consumePendingChatNotification" -> {
+                    val action = pendingChatNotification ?: chatNotificationFromIntent(intent)
+                    pendingChatNotification = null
+                    clearChatNotificationIntent()
+                    result.success(action)
+                }
                 else -> result.notImplemented()
             }
         }
@@ -155,6 +167,27 @@ class MainActivity : FlutterActivity() {
             pendingCallAction = action
             pushChannel?.invokeMethod("onIncomingCallAction", action)
         }
+        val chatAction = chatNotificationFromIntent(intent)
+        if (chatAction != null) {
+            pendingChatNotification = chatAction
+            pushChannel?.invokeMethod("onOpenChatNotification", chatAction)
+        }
+    }
+
+    private fun chatNotificationFromIntent(source: Intent?): Map<String, String>? {
+        val peerId = source?.getStringExtra(PushConnectionService.EXTRA_CHAT_PEER_ID)
+            ?.takeIf { it.isNotBlank() } ?: return null
+        return mapOf(
+            "peer_id" to peerId,
+            "room" to source.getStringExtra(PushConnectionService.EXTRA_CHAT_ROOM).orEmpty(),
+            "group_id" to source.getStringExtra(PushConnectionService.EXTRA_CHAT_GROUP_ID).orEmpty()
+        )
+    }
+
+    private fun clearChatNotificationIntent() {
+        intent?.removeExtra(PushConnectionService.EXTRA_CHAT_PEER_ID)
+        intent?.removeExtra(PushConnectionService.EXTRA_CHAT_ROOM)
+        intent?.removeExtra(PushConnectionService.EXTRA_CHAT_GROUP_ID)
     }
 
     private fun clearPendingCallAction() {
