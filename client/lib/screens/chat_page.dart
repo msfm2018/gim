@@ -4461,6 +4461,15 @@ class _ChatPageState extends State<ChatPage> {
                               color: _menuBackground,
                               elevation: 8,
                               shape: _menuShape,
+                              onSelected: (action) {
+                                if (action == 'friend') {
+                                  _showAddFriendDialog();
+                                } else if (action == 'group') {
+                                  _showCreateGroupDialog();
+                                } else if (action == 'refresh') {
+                                  chat.requestOnlineList();
+                                }
+                              },
                               itemBuilder: (_) => [
                                 PopupMenuItem(
                                   value: 'friend',
