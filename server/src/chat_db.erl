@@ -2527,7 +2527,7 @@ count_unread_next(_UserId, _Conversation, '$end_of_table', Count) ->
 count_unread_next(UserId, Conversation,
                   {Conversation, _Timestamp, MessageId} = Key, Count) ->
     NextCount = case mnesia:read(messages, MessageId, read) of
-        [{messages, MessageId, FromId, _ToId, _Content, _Timestamp}] when FromId =/= UserId ->
+        [{messages, MessageId, FromId, _ToId, _Content, _MsgTimestamp}] when FromId =/= UserId ->
             Count + 1;
         _ -> Count
     end,
