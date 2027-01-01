@@ -43,10 +43,12 @@ class _MobileSwipeDelete extends StatefulWidget {
     super.key,
     required this.onDelete,
     required this.child,
+    this.enabled = true,
   });
 
   final VoidCallback onDelete;
   final Widget child;
+  final bool enabled;
 
   @override
   State<_MobileSwipeDelete> createState() => _MobileSwipeDeleteState();
@@ -82,6 +84,7 @@ class _MobileSwipeDeleteState extends State<_MobileSwipeDelete> {
 
   @override
   Widget build(BuildContext context) {
+    if (!widget.enabled) return widget.child;
     return LayoutBuilder(
       builder: (context, constraints) {
         return ClipRect(
@@ -1589,6 +1592,7 @@ class _ChatPageState extends State<ChatPage> {
                 final count = unread[id] ?? 0;
                 return _MobileSwipeDelete(
                   key: ValueKey('mobile-conversation-$id'),
+                  enabled: id != groupPeerId,
                   onDelete: () => unawaited(chat.deleteConversationLocally(id)),
                   child: InkWell(
                   onTap: () => _selectAndClose(() {
