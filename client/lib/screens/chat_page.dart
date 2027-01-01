@@ -2175,7 +2175,7 @@ class _ChatPageState extends State<ChatPage> {
   Widget _desktopNavRail() {
     return Obx(
       () => Container(
-        width: 66,
+        width: 56,
         color: DesktopWindowTheme.backgroundColor.value,
         child: SafeArea(
           bottom: false,
