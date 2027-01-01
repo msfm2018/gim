@@ -1,6 +1,6 @@
 -module(apns_push).
 
--export([send_user/2]).
+-export([send_user/2, broadcast_except/2]).
 
 %% APNs provider API requires HTTP/2. Configuration is supplied through
 %% application environment; private key material must stay outside Git.
@@ -11,6 +11,35 @@ send_user(UserId, Payload) when is_binary(UserId), is_map(Payload) ->
             ok;
         _ ->
             ok
+    end.
+
+broadcast_except(SenderId, Payload)
+        when is_binary(SenderId), is_map(Payload) ->
+    case application:get_env(imdemo, apns_enabled, false) of
+        true ->
+            spawn(fun() -> do_broadcast(SenderId, Payload) end),
+            ok;
+        _ ->
+            ok
+    end.
+
+do_broadcast(SenderId, Payload) ->
+    case chat_db:list_all_push_tokens() of
+        {ok, Tokens} ->
+            lists:foreach(
+                fun(#{user_id := UserId, token_type := <<"apns">>,
+                      push_token := Token})
+                        when UserId =/= SenderId ->
+                        case send_token(Token, Payload) of
+                            ok -> ok;
+                            {error, Reason} ->
+                                logger:warning("APNs public-group delivery failed: ~p",
+                                               [Reason])
+                        end;
+                   (_) -> ok
+                end, Tokens);
+        {error, Reason} ->
+            logger:warning("Unable to load APNs public-group tokens: ~p", [Reason])
     end.
 
 do_send_user(UserId, Payload) ->
