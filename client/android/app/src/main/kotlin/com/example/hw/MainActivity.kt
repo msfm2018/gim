@@ -154,6 +154,11 @@ class MainActivity : FlutterActivity() {
                     clearChatNotificationIntent()
                     result.success(action)
                 }
+                "ackPendingChatNotification" -> {
+                    pendingChatNotification = null
+                    clearChatNotificationIntent()
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         }
