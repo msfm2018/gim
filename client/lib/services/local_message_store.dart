@@ -87,6 +87,15 @@ class LocalMessageStore {
       timestamp: r['ts'] as int, messageId: r['message_id'] as String?)).toList();
   }
 
+  Future<void> deleteConversation(String owner, String peer) async {
+    if (owner.isEmpty || peer.isEmpty) return;
+    await (await _db).delete(
+      'messages',
+      where: 'owner = ? AND peer = ?',
+      whereArgs: [owner, peer],
+    );
+  }
+
   Future<void> delete(String owner, ChatMessage m) async {
     await (await _db).delete('messages', where: 'owner = ? AND peer = ? AND message_key = ?',
       whereArgs: [owner, m.peerId, key(m)]);
