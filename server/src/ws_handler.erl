@@ -315,6 +315,27 @@ handle_msg(
         _ -> send_error(<<"好友申请不存在或已处理">>, State)
     end;
 
+handle_msg(
+    #{<<"type">> := <<"friend_remove">>, <<"friend_id">> := FriendId},
+    State
+) when is_binary(FriendId), byte_size(FriendId) > 0 ->
+    MyId = maps:get(user_id, State),
+    case chat_db:remove_friend(MyId, FriendId) of
+        ok ->
+            %% Notify the other account and refresh its authoritative contact list.
+            _ = chat_registry:send_to(FriendId, #{
+                <<"type">> => <<"friend_removed">>,
+                <<"user_id">> => MyId
+            }),
+            _ = chat_registry:send_to(FriendId, friend_list_payload(FriendId)),
+            send_json(#{<<"type">> => <<"friend_removed">>,
+                        <<"user_id">> => FriendId}, State);
+        {error, invalid_user_id} ->
+            send_error(<<"联系人无效">>, State);
+        _ ->
+            send_error(<<"解除好友关系失败">>, State)
+    end;
+
 %% ============================================================
 %% Private group lifecycle and role management
 %% ============================================================
