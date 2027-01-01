@@ -1615,6 +1615,32 @@ class ChatController {
     }
   }
 
+  void _sendChatRead(ChatMessage message) {
+    if (!connected.value || message.messageId == null ||
+        message.messageId!.isEmpty) return;
+    final peerId = message.peerId;
+    final room = peerId == groupPeerId
+        ? 'group'
+        : peerId.startsWith('grp_')
+            ? 'private_group'
+            : 'direct';
+    _ws?.sendJson({
+      'type': 'chat_read',
+      'room': room,
+      if (room == 'direct') 'peer_id': peerId,
+      if (room == 'private_group') 'group_id': peerId,
+      'timestamp': message.timestamp,
+      'message_id': message.messageId,
+    });
+  }
+
+  void _clearUnreadForConversation(String peerId) {
+    if (peerId.isEmpty || !unread.value.containsKey(peerId)) return;
+    final next = Map<String, int>.from(unread.value)..remove(peerId);
+    unread.value = next;
+    _saveUnreadCounts();
+  }
+
   void _incUnread(String peerId) {
     if (peerId.isEmpty || peerId == username.value) return;
     if (selectedFriend.value == peerId) return; // 正在看这个会话，不算未读
@@ -1808,6 +1834,18 @@ class ChatController {
           status.value = message;
           callStatus.value = message;
           unawaited(_finishCall());
+          break;
+
+        case 'chat_read':
+          final room = data['room']?.toString() ?? '';
+          final conversationId = data['conversation_id']?.toString() ?? '';
+          final peerId = room == 'group'
+              ? groupPeerId
+              : conversationId;
+          _clearUnreadForConversation(peerId);
+          break;
+
+        case 'chat_read_ack':
           break;
 
         case 'push_token_registered':
@@ -2170,7 +2208,10 @@ class ChatController {
             messageId: messageId,
           );
           unawaited(_localMessages.save(username.value, [incomingMessage]));
-          if (selectedFriend.value == peerId) _mergeUniqueMessages([incomingMessage]);
+          if (selectedFriend.value == peerId) {
+            _mergeUniqueMessages([incomingMessage]);
+            _sendChatRead(incomingMessage);
+          }
           _rememberLastMessage(incomingMessage);
 
           // Direct and group messages remain pending until this device ACKs.
@@ -2245,6 +2286,9 @@ class ChatController {
           }
           unawaited(_localMessages.save(username.value, olderMessages));
           _mergeUniqueMessages(olderMessages, prepend: _loadingOlderHistory);
+          if (!_loadingOlderHistory && olderMessages.isNotEmpty) {
+            _sendChatRead(olderMessages.last);
+          }
           _historyCursor = data['next_cursor'] is Map
               ? Map<String, dynamic>.from(data['next_cursor'] as Map)
               : null;
