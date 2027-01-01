@@ -123,6 +123,23 @@ handle_msg(
         <<"ts">> => erlang:system_time(millisecond)
     }, State);
 
+handle_msg(#{<<"type">> := <<"unread_sync_request">>}, State) ->
+    UserId = maps:get(user_id, State),
+    case chat_db:sync_unread_counts(UserId) of
+        {ok, Counts} ->
+            PayloadCounts = [
+                #{<<"room">> => maps:get(room, Item),
+                  <<"conversation_id">> => maps:get(conversation_id, Item),
+                  <<"unread_count">> => maps:get(unread_count, Item)}
+                || Item <- Counts
+            ],
+            send_json(#{<<"type">> => <<"unread_sync">>,
+                        <<"counts">> => PayloadCounts}, State);
+        {error, Reason} ->
+            io:format("[WS] 未读数量同步失败: ~p~n", [Reason]),
+            send_error(<<"未读消息同步失败">>, State)
+    end;
+
 handle_msg(
     #{<<"type">> := <<"chat_read">>} = Data,
     State
