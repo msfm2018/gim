@@ -282,6 +282,8 @@ class PushConnectionService : Service() {
         if (appForeground) return
 
         val from = message.optString("from").ifBlank { "新消息" }
+        val currentUserId = PushCredentialStore.read(this)?.get("userId").orEmpty()
+        if (from == currentUserId) return
         val room = message.optString("room")
         val groupId = message.optString("group_id")
         val peerId = if (room == "direct") from else groupId.ifBlank {
