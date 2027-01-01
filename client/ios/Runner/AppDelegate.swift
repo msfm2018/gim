@@ -23,7 +23,14 @@ import UserNotifications
         binaryMessenger: registrar.messenger()
       )
       apnsChannel = channel
+      UNUserNotificationCenter.current().delegate = self
       channel.setMethodCallHandler { call, result in
+        if call.method == "consumePendingNotificationTap" {
+          let pending = UserDefaults.standard.dictionary(forKey: "groupim.apns.pending_notification_tap")
+          UserDefaults.standard.removeObject(forKey: "groupim.apns.pending_notification_tap")
+          result(pending)
+          return
+        }
         guard call.method == "requestPermission" || call.method == "getToken" else {
           result(FlutterMethodNotImplemented)
           return
@@ -54,6 +61,20 @@ import UserNotifications
         }
       }
     }
+  }
+
+  override func userNotificationCenter(
+    _ center: UNUserNotificationCenter,
+    didReceive response: UNNotificationResponse,
+    withCompletionHandler completionHandler: @escaping () -> Void
+  ) {
+    let userInfo = response.notification.request.content.userInfo
+    let payload = userInfo["groupim"] as? [String: Any] ?? userInfo
+    UserDefaults.standard.set(payload, forKey: "groupim.apns.pending_notification_tap")
+    DispatchQueue.main.async {
+      self.apnsChannel?.invokeMethod("onNotificationTap", arguments: payload)
+    }
+    completionHandler()
   }
 
   override func application(
