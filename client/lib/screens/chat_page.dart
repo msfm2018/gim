@@ -76,6 +76,8 @@ class _ChatPageState extends State<ChatPage> {
   final _desktopGroupMemberQuery = ''.rx;
 
   final messageController = TextEditingController();
+  /// 记着输入框内容属于哪个会话，切人时用它判断要不要清空。
+  String? _composerConversationId;
   final _mobileSearchController = TextEditingController();
   final _mobileSearchQuery = ''.rx;
   final _desktopConversationSearchController = TextEditingController();
@@ -544,6 +546,70 @@ class _ChatPageState extends State<ChatPage> {
     }
   }
 
+  /// PC 端弹出菜单的配色：底色直接用「颜色标题栏」里选中的那个颜色，
+  /// 浅色系（#F7E7E7 / #F1F1F1 / #DCE6F1 / #DCEDE5 / #F4E4D7 / #E9DFF2）配深色文字，
+  /// 深色系（#263238 / #34495E）配浅色文字。
+  /// 移动端返回 null —— copyWith 会保留原主题的菜单配色，移动端一点不动。
+  PopupMenuThemeData? _desktopPopupMenuTheme(Color palette) {
+    if (!DesktopWindowTheme.isWindowsDesktop) return null;
+    // 半透明 / 未上色时先垫到白底上，避免菜单看不清，也避免亮度误判。
+    return PopupMenuThemeData(
+      color: Color.alphaBlend(palette, Colors.white),
+      textStyle: TextStyle(
+        fontSize: 14,
+        color: _menuForeground,
+        fontFamily: _weChatFontFamily,
+        fontFamilyFallback: _weChatFontFallback,
+      ),
+      shape: _menuShape,
+      elevation: 10,
+    );
+  }
+
+  /// 菜单图标颜色：和菜单底色配套，否则会继承深色主题的浅色图标看不清。
+  /// PC 端弹出菜单的底色 = 颜色标题栏里选中的颜色（半透明则先垫白）。
+  /// 移动端不用这套，保持原样。
+  Color get _menuBackground =>
+      Color.alphaBlend(DesktopWindowTheme.backgroundColor.value, Colors.white);
+
+  /// 菜单文字 / 图标颜色：按底色亮度取对比色，保证任何时候都看得清。
+  Color get _menuForeground =>
+      _menuBackground.computeLuminance() > 0.45
+          ? const Color(0xFF202124)
+          : const Color(0xFFF2F2F2);
+
+  /// 菜单底色偏亮时用深一点的描边，偏暗时用浅一点的，保证浮层有边界。
+  ShapeBorder get _menuShape => RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(8),
+    side: BorderSide(
+      color: _menuBackground.computeLuminance() > 0.45
+          ? const Color(0x1A000000)
+          : const Color(0x24FFFFFF),
+    ),
+  );
+
+  /// PC 端菜单文字样式：颜色跟着菜单底色算，任何时候都保证对比度。
+  TextStyle get _menuTextStyle => TextStyle(
+    fontSize: 13.5,
+    color: _menuForeground,
+    fontFamily: _weChatFontFamily,
+    fontFamilyFallback: _weChatFontFallback,
+  );
+
+  /// PC 端菜单项：图标和文字都用显式颜色。
+  /// 只靠 popupMenuTheme.textStyle 不够稳 —— 菜单是在 Overlay 里构建的，
+  /// 一旦有外层的 DefaultTextStyle / IconTheme 抢先生效，字就会变成浅色看不清。
+  Widget _desktopMenuItem(IconData icon, String label) {
+    final fg = _menuForeground;
+    return Row(
+      children: [
+        Icon(icon, size: 18, color: fg),
+        const SizedBox(width: 10),
+        Text(label, style: _menuTextStyle),
+      ],
+    );
+  }
+
   /// 微信桌面端的文字刻度：正文 14、次要 12、面板标题 16~17、大标题 18。
   /// 字体按平台选系统字体（等同微信），字重和颜色继承原主题（跟着系统深浅色走）。
   TextTheme _withWeChatTypeScale(TextTheme base) {
@@ -576,10 +642,15 @@ class _ChatPageState extends State<ChatPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     // 整页文字统一到微信桌面端的字号 / 字体刻度（只改字号与字体，颜色仍跟随主题）
-    return Theme(
-      data: theme.copyWith(textTheme: _withWeChatTypeScale(theme.textTheme)),
-      child: Stack(
-        children: [
+    // 用 Obx 订阅「颜色标题栏」的选择，换颜色时弹出菜单配色立刻跟着变。
+    return Obx(() {
+      final palette = DesktopWindowTheme.backgroundColor.value;
+      return Theme(
+        data: theme.copyWith(
+          textTheme: _withWeChatTypeScale(theme.textTheme),
+          popupMenuTheme: _desktopPopupMenuTheme(palette),
+        ),
+        child: Stack(children: [
           Scaffold(
             key: _scaffoldKey,
             backgroundColor: _isWide
@@ -637,14 +708,16 @@ class _ChatPageState extends State<ChatPage> {
                                   chat.requestOnlineList();
                                 }
                               },
-                              itemBuilder: (_) => const [
+                              itemBuilder: (_) => [
                                 PopupMenuItem(
                                   value: 'friend',
                                   child: Row(
                                     children: [
-                                      Icon(Icons.person_add_alt_1),
-                                      SizedBox(width: 12),
-                                      Text('添加朋友'),
+                                      Icon(
+                                        Icons.person_add_alt_1,
+                                      ),
+                                      const SizedBox(width: 12),
+                                      const Text('添加朋友'),
                                     ],
                                   ),
                                 ),
@@ -652,9 +725,11 @@ class _ChatPageState extends State<ChatPage> {
                                   value: 'group',
                                   child: Row(
                                     children: [
-                                      Icon(Icons.groups_outlined),
-                                      SizedBox(width: 12),
-                                      Text('创建群聊'),
+                                      Icon(
+                                        Icons.groups_outlined,
+                                      ),
+                                      const SizedBox(width: 12),
+                                      const Text('创建群聊'),
                                     ],
                                   ),
                                 ),
@@ -662,9 +737,11 @@ class _ChatPageState extends State<ChatPage> {
                                   value: 'refresh',
                                   child: Row(
                                     children: [
-                                      Icon(Icons.refresh),
-                                      SizedBox(width: 12),
-                                      Text('刷新消息'),
+                                      Icon(
+                                        Icons.refresh,
+                                      ),
+                                      const SizedBox(width: 12),
+                                      const Text('刷新消息'),
                                     ],
                                   ),
                                 ),
@@ -802,9 +879,9 @@ class _ChatPageState extends State<ChatPage> {
             }),
           ),
           _globalCallOverlay(),
-        ],
-      ),
-    );
+        ]),
+      );
+    });
   }
 
   Widget _globalCallOverlay() => Obx(() {
@@ -2263,13 +2340,27 @@ class _ChatPageState extends State<ChatPage> {
       }
 
       final theme = Theme.of(context);
+      // 标题栏底色跟「颜色标题栏」一致，文字/图标按底色亮度自动取对比色，
+      // 换成深色主题时也不会出现「深底深字」看不见。
+      final barColor = DesktopWindowTheme.isWindowsDesktop
+          ? Color.alphaBlend(DesktopWindowTheme.backgroundColor.value, Colors.white)
+          : theme.colorScheme.surface;
+      final barDark = barColor.computeLuminance() < 0.45;
+      final titleColor = barDark
+          ? const Color(0xFFF2F2F2)
+          : const Color(0xFF202124);
+      final subColor = barDark
+          ? const Color(0xFFAEB7BF)
+          : const Color(0xFF6B7480);
+      final actionColor = barDark
+          ? const Color(0xFFCFD7DD)
+          : const Color(0xFF5F6A73);
+
       return Container(
         height: 64,
         padding: const EdgeInsets.symmetric(horizontal: 24),
         decoration: BoxDecoration(
-          color: DesktopWindowTheme.isWindowsDesktop
-              ? DesktopWindowTheme.conversationContentColor
-              : theme.colorScheme.surface,
+          color: barColor,
           // border: Border(bottom: BorderSide(color: theme.dividerColor)),
         ),
         child: Row(
@@ -2282,7 +2373,7 @@ class _ChatPageState extends State<ChatPage> {
                   Text(
                     title,
                     style: theme.textTheme.titleMedium?.copyWith(
-                      color: const Color(0xFF202124),
+                      color: titleColor,
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
                     ),
@@ -2302,10 +2393,7 @@ class _ChatPageState extends State<ChatPage> {
                         chat.connected.value
                             ? (isGroup ? '群聊 · 已连接' : '已连接')
                             : '正在连接…',
-                        style: const TextStyle(
-                          color: Color(0xFF8993A3),
-                          fontSize: 12,
-                        ),
+                        style: TextStyle(color: subColor, fontSize: 12),
                       ),
                     ],
                   ),
@@ -2316,10 +2404,7 @@ class _ChatPageState extends State<ChatPage> {
               IconButton(
                 tooltip: '群成员与管理',
                 onPressed: () => _showGroupMembersDialog(id),
-                icon: const Icon(
-                  Icons.people_outline_rounded,
-                  color: Color(0xFF7D8795),
-                ),
+                icon: Icon(Icons.people_outline_rounded, color: actionColor),
               ),
             if (id == groupPeerId)
               IconButton(
@@ -2329,10 +2414,7 @@ class _ChatPageState extends State<ChatPage> {
                   if (_desktopGroupInfoOpen.value)
                     chat.requestPublicGroupMembers();
                 },
-                icon: const Icon(
-                  Icons.more_horiz_rounded,
-                  color: Color(0xFF7D8795),
-                ),
+                icon: Icon(Icons.more_horiz_rounded, color: actionColor),
               ),
             if (!isGroup && isFriend) ...[
               IconButton(
@@ -2349,18 +2431,15 @@ class _ChatPageState extends State<ChatPage> {
                 ),
               ),
             ],
-            IconButton(
+                        IconButton(
               tooltip: '刷新在线列表',
               onPressed: chat.requestOnlineList,
-              icon: const Icon(Icons.refresh_rounded, color: Color(0xFF7D8795)),
+              icon: Icon(Icons.refresh_rounded, color: actionColor),
             ),
             IconButton(
               tooltip: '创建私有群组',
               onPressed: _showCreateGroupDialog,
-              icon: const Icon(
-                Icons.group_add_outlined,
-                color: Color(0xFF7D8795),
-              ),
+              icon: Icon(Icons.group_add_outlined, color: actionColor),
             ),
           ],
         ),
@@ -2883,12 +2962,29 @@ class _ChatPageState extends State<ChatPage> {
     }
   }
 
+  /// 切换会话时清空输入框（草稿不跨会话携带）。
+  /// 在 build 里直接 clear 会触发 TextEditingController 的监听导致 build 中 setState，
+  /// 所以推到下一帧再清。
+  void _syncComposerWithConversation() {
+    final id = chat.selectedFriend.value;
+    if (_composerConversationId == id) return;
+    _composerConversationId = id;
+    if (messageController.text.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && messageController.text.isNotEmpty) {
+        messageController.clear();
+      }
+    });
+  }
+
   Widget messageInput() {
     final theme = Theme.of(context);
     final isWide = _isWide;
 
-    return Rx(
-      () => Container(
+    return Rx(() {
+      // 切到别的会话时，把上一个人没发出去的内容清掉。
+      _syncComposerWithConversation();
+      return Container(
         color: DesktopWindowTheme.isWindowsDesktop
             ? DesktopWindowTheme.conversationContentColor
             : Colors.transparent,
@@ -2920,10 +3016,28 @@ class _ChatPageState extends State<ChatPage> {
                       controller: messageController,
                       minLines: isWide ? 3 : 1,
                       maxLines: isWide ? 5 : 4,
+                      // 输入区底色是浅色（conversationContentColor），文字必须显式给深色，
+                      // 否则会继承深色主题的白字，落在浅底上就看不见了。
+                      style: DesktopWindowTheme.isWindowsDesktop
+                          ? const TextStyle(
+                              fontSize: 13.5,
+                              height: 1.5,
+                              color: Color(0xFF202124),
+                            )
+                          : null,
+                      cursorColor: DesktopWindowTheme.isWindowsDesktop
+                          ? const Color(0xFF07C160)
+                          : null,
                       decoration: InputDecoration(
                         hintText: isWide
                             ? 'Enter 发送，Shift+Enter 换行'
                             : '输入消息...',
+                        hintStyle: DesktopWindowTheme.isWindowsDesktop
+                            ? const TextStyle(
+                                fontSize: 13.5,
+                                color: Color(0xFF8A9199),
+                              )
+                            : null,
                         filled: DesktopWindowTheme.isWindowsDesktop,
                         fillColor: DesktopWindowTheme.isWindowsDesktop
                             ? DesktopWindowTheme.conversationContentColor
@@ -2996,8 +3110,8 @@ class _ChatPageState extends State<ChatPage> {
             ),
           ),
         ),
-      ),
-    );
+      );
+    });
   }
 
   /// 按住录音，松开发送，上滑取消（接近微信质感）
@@ -3353,62 +3467,75 @@ class _ChatPageState extends State<ChatPage> {
   }
 
   /// Windows 微信式通讯录侧栏：新的朋友、群聊和好友列表。
+  /// 版式对齐微信桌面端：标题居中、搜索框圆角浅灰、
+  /// 整列不画分割线，靠留白和行内悬停/选中底色区分层次。
   Widget _desktopContactsPanel() {
     return Column(
       children: [
-        Container(
-          height: 64,
-          padding: const EdgeInsets.symmetric(horizontal: 18),
-          alignment: Alignment.centerLeft,
-          decoration: BoxDecoration(
-            color: DesktopWindowTheme.isWindowsDesktop
-                ? DesktopWindowTheme.conversationPanelColor
-                : Theme.of(context).colorScheme.surface,
-            border: Border(
-              bottom: BorderSide(color: Theme.of(context).dividerColor),
-            ),
-          ),
-          child: Text(
-            '通讯录',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-              color: DesktopWindowTheme.isWindowsDesktop
-                  ? const Color(0xFF202124)
-                  : null,
+        // 标题居中，并且不再画底部横线
+        SizedBox(
+          height: 52,
+          child: Center(
+            child: Text(
+              '通讯录',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.3,
+                color: DesktopWindowTheme.isWindowsDesktop
+                    ? const Color(0xFF1A1A1A)
+                    : null,
+              ),
             ),
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
-          child: TextField(
-            controller: _mobileSearchController,
-            onChanged: (value) => _mobileSearchQuery.value = value,
-            style: DesktopWindowTheme.isWindowsDesktop
-                ? const TextStyle(color: Color(0xFF202124))
-                : null,
-            decoration: InputDecoration(
-              hintText: '搜索联系人',
-              hintStyle: DesktopWindowTheme.isWindowsDesktop
-                  ? const TextStyle(color: Color(0xFF8993A3))
-                  : null,
-              prefixIcon: Icon(
-                Icons.search,
-                size: 19,
-                color: DesktopWindowTheme.isWindowsDesktop
-                    ? const Color(0xFF8993A3)
-                    : null,
+          padding: const EdgeInsets.fromLTRB(12, 2, 12, 10),
+          child: SizedBox(
+            height: 32,
+            child: TextField(
+              controller: _mobileSearchController,
+              onChanged: (value) => _mobileSearchQuery.value = value,
+              style: const TextStyle(fontSize: 13, color: Color(0xFF202124)),
+              textAlignVertical: TextAlignVertical.center,
+              decoration: InputDecoration(
+                hintText: '搜索联系人',
+                hintStyle: const TextStyle(
+                  fontSize: 13,
+                  color: Color(0xFF9AA0A6),
+                ),
+                prefixIcon: const Icon(
+                  Icons.search,
+                  size: 17,
+                  color: Color(0xFF9AA0A6),
+                ),
+                prefixIconConstraints: const BoxConstraints(
+                  minWidth: 34,
+                  minHeight: 32,
+                ),
+                isDense: true,
+                filled: true,
+                fillColor: DesktopWindowTheme.isWindowsDesktop
+                    ? DesktopWindowTheme.conversationContentColor
+                    : Theme.of(context).inputDecorationTheme.fillColor,
+                contentPadding: const EdgeInsets.symmetric(vertical: 6),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(6),
+                  borderSide: BorderSide.none,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(6),
+                  borderSide: BorderSide.none,
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(6),
+                  borderSide: BorderSide(
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.primary.withValues(alpha: 0.5),
+                  ),
+                ),
               ),
-              isDense: true,
-              filled: true,
-              fillColor: DesktopWindowTheme.isWindowsDesktop
-                  ? DesktopWindowTheme.conversationContentColor
-                  : Theme.of(context).inputDecorationTheme.fillColor,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(6),
-                borderSide: BorderSide.none,
-              ),
-              contentPadding: const EdgeInsets.symmetric(vertical: 9),
             ),
           ),
         ),
@@ -3437,95 +3564,97 @@ class _ChatPageState extends State<ChatPage> {
                   thumbVisibility: _contactsScrollbarHovered.value,
                   child: ListView(
                     controller: _contactsScrollController,
+                    // 允许阴影画到行外，不被列表边界裁掉
+                    clipBehavior: Clip.none,
                     children: [
-                      ListTile(
-                        dense: true,
+                      // 「新的朋友」：微信里就是一个普通行，没有箭头、没有下划线
+                      _DesktopContactRow(
                         leading: const CircleAvatar(
+                          radius: 20,
                           backgroundColor: Color(0xFFFA9D3B),
                           child: Icon(
-                            Icons.person_add_alt_1,
+                            Icons.person_add_alt_1_rounded,
                             color: Colors.white,
+                            size: 22,
                           ),
                         ),
                         title: const Text(
                           '新的朋友',
-                          style: TextStyle(color: Color(0xFF202124)),
-                        ),
-                        trailing: chat.pendingRequests.isEmpty
-                            ? const Icon(
-                                Icons.chevron_right,
-                                color: Color(0xFFBBBBBB),
-                              )
-                            : _mobileUnreadBadge(chat.pendingRequests.length),
-                        onTap: () => _desktopContactsSection.value = 'requests',
-                      ),
-                      const Divider(height: 1, indent: 68),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                        child: InkWell(
-                          onTap: () =>
-                              _desktopContactsSection.value = 'friends',
-                          child: const Text(
-                            '我的好友',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFF68717D),
-                            ),
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: Color(0xFF202124),
                           ),
                         ),
+                        trailing: chat.pendingRequests.isEmpty
+                            ? null
+                            : _mobileUnreadBadge(chat.pendingRequests.length),
+                        // 停在这一行时保持「选中」状态，和好友行一致
+                        selected: _desktopContactsSection.value == 'requests',
+                        onTap: () => _desktopContactsSection.value = 'requests',
+                      ),
+                      // 分组标题：浅灰小字，不参与悬停，点一下切到好友分组
+                      _DesktopSectionHeader(
+                        text: '我的好友',
+                        onTap: () =>
+                            _desktopContactsSection.value = 'friends',
                       ),
                       if (friends.isEmpty)
                         const Padding(
-                          padding: EdgeInsets.all(24),
+                          padding: EdgeInsets.symmetric(vertical: 26),
                           child: Text(
                             '暂无匹配的好友',
                             textAlign: TextAlign.center,
-                            style: TextStyle(color: Color(0xFF999999)),
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: Color(0xFFAAAAAA),
+                            ),
                           ),
                         ),
                       ...friends.map((friend) {
                         final id = friend['user_id'].toString();
                         final name = (friend['nickname'] ?? id).toString();
-                        return Column(
-                          children: [
-                            ListTile(
-                              dense: true,
-                              leading: _mobileAvatar(
-                                name,
-                                avatarUrl: friend['avatar_url']?.toString(),
-                              ),
-                              title: Text(
-                                name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Color(0xFF202124),
-                                ),
-                              ),
-                              subtitle: Text(
-                                id,
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: Color(0xFF68717D),
-                                ),
-                              ),
-                              trailing: Icon(
-                                Icons.circle,
-                                size: 8,
-                                color: friend['online'] == true
-                                    ? const Color(0xFF07C160)
-                                    : const Color(0xFFCCCCCC),
-                              ),
-                              selected: _desktopContactProfileId.value == id,
-                              onTap: () {
-                                _desktopContactsSection.value = 'friends';
-                                _desktopContactProfileId.value = id;
-                                _mobileSearchQuery.value = '';
-                                _mobileSearchController.clear();
-                              },
+                        return _DesktopContactRow(
+                          leading: _mobileAvatar(
+                            name,
+                            radius: 20,
+                            avatarUrl: friend['avatar_url']?.toString(),
+                          ),
+                          title: Text(
+                            name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              color: Color(0xFF202124),
                             ),
-                            const Divider(height: 1, indent: 68),
-                          ],
+                          ),
+                          subtitle: Text(
+                            id,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF999999),
+                            ),
+                          ),
+                          trailing: Icon(
+                            Icons.circle,
+                            size: 8,
+                            color: friend['online'] == true
+                                ? const Color(0xFF07C160)
+                                : const Color(0xFFD9D9D9),
+                          ),
+                          // 选中是唯一的：只有停在好友分区时，才可能高亮某一位好友，
+                          // 否则「新的朋友」和某位好友会同时亮起来。
+                          selected:
+                              _desktopContactsSection.value == 'friends' &&
+                              _desktopContactProfileId.value == id,
+                          onTap: () {
+                            _desktopContactsSection.value = 'friends';
+                            _desktopContactProfileId.value = id;
+                            _mobileSearchQuery.value = '';
+                            _mobileSearchController.clear();
+                          },
                         );
                       }),
                     ],
@@ -4296,45 +4425,29 @@ class _ChatPageState extends State<ChatPage> {
                             const SizedBox(width: 4),
                             PopupMenuButton<String>(
                               tooltip: '添加或创建',
-                              onSelected: (action) {
-                                if (action == 'friend') {
-                                  _showAddFriendDialog();
-                                } else if (action == 'group') {
-                                  _showCreateGroupDialog();
-                                } else if (action == 'refresh') {
-                                  chat.requestOnlineList();
-                                  chat.requestPrivateGroups();
-                                }
-                              },
-                              itemBuilder: (_) => const [
+                              color: _menuBackground,
+                              elevation: 8,
+                              shape: _menuShape,
+                              itemBuilder: (_) => [
                                 PopupMenuItem(
                                   value: 'friend',
-                                  child: Row(
-                                    children: [
-                                      Icon(Icons.person_add_alt_1, size: 18),
-                                      SizedBox(width: 10),
-                                      Text('添加朋友'),
-                                    ],
+                                  child: _desktopMenuItem(
+                                    Icons.person_add_alt_1,
+                                    '添加朋友',
                                   ),
                                 ),
                                 PopupMenuItem(
                                   value: 'group',
-                                  child: Row(
-                                    children: [
-                                      Icon(Icons.groups_outlined, size: 18),
-                                      SizedBox(width: 10),
-                                      Text('创建群聊'),
-                                    ],
+                                  child: _desktopMenuItem(
+                                    Icons.groups_outlined,
+                                    '创建群聊',
                                   ),
                                 ),
                                 PopupMenuItem(
                                   value: 'refresh',
-                                  child: Row(
-                                    children: [
-                                      Icon(Icons.refresh, size: 18),
-                                      SizedBox(width: 10),
-                                      Text('刷新列表'),
-                                    ],
+                                  child: _desktopMenuItem(
+                                    Icons.refresh,
+                                    '刷新列表',
                                   ),
                                 ),
                               ],
@@ -4359,12 +4472,14 @@ class _ChatPageState extends State<ChatPage> {
                           '所有在线用户可见',
                           style: TextStyle(fontSize: 12),
                         ),
-                        leading: CircleAvatar(
+                        leading: const CircleAvatar(
                           radius: 18,
-                          backgroundColor: Theme.of(context)
-                              .colorScheme
-                              .primaryContainer,
-                          child: const Icon(Icons.groups, size: 20),
+                          backgroundColor: Color(0xFFDCEFE4),
+                          child: Icon(
+                            Icons.groups,
+                            size: 20,
+                            color: Color(0xFF16864A),
+                          ),
                         ),
                         unreadCount: 0,
                         onTap: () => _selectAndClose(chat.selectGroup),
@@ -4463,6 +4578,8 @@ class _ChatPageState extends State<ChatPage> {
                                 _selectAndClose(() => chat.selectFriend(id)),
                             trailing: PopupMenuButton<String>(
                               tooltip: '群组操作',
+                              color: _menuBackground,
+                              shape: _menuShape,
                               onSelected: (action) {
                                 if (action == 'invite') {
                                   _showInviteToGroupDialog(id);
@@ -4472,18 +4589,18 @@ class _ChatPageState extends State<ChatPage> {
                                   chat.leavePrivateGroup(id);
                                 }
                               },
-                              itemBuilder: (_) => const [
+                              itemBuilder: (_) => [
                                 PopupMenuItem(
                                   value: 'members',
-                                  child: Text('成员与权限'),
+                                  child: Text('成员与权限', style: _menuTextStyle),
                                 ),
                                 PopupMenuItem(
                                   value: 'invite',
-                                  child: Text('邀请成员'),
+                                  child: Text('邀请成员', style: _menuTextStyle),
                                 ),
                                 PopupMenuItem(
                                   value: 'leave',
-                                  child: Text('退出群组'),
+                                  child: Text('退出群组', style: _menuTextStyle),
                                 ),
                               ],
                             ),
@@ -4526,11 +4643,9 @@ class _ChatPageState extends State<ChatPage> {
                                 const SizedBox(width: 5),
                                 Text(
                                   isOnline ? '在线' : '离线',
-                                  style: TextStyle(
+                                  style: const TextStyle(
                                     fontSize: 12,
-                                    color: selected
-                                        ? Colors.white70
-                                        : const Color(0xFF68717D),
+                                    color: Color(0xFF68717D),
                                   ),
                                 ),
                               ],
@@ -4544,6 +4659,8 @@ class _ChatPageState extends State<ChatPage> {
                                 _selectAndClose(() => chat.selectFriend(id)),
                             trailing: PopupMenuButton<String>(
                               tooltip: '会话操作',
+                              color: _menuBackground,
+                              shape: _menuShape,
                               // iconColor: Theme.of(context)
                               //     .colorScheme
                               //     .onSurfaceVariant,
@@ -4565,10 +4682,13 @@ class _ChatPageState extends State<ChatPage> {
                                   }
                                 }
                               },
-                              itemBuilder: (_) => const [
+                              itemBuilder: (_) => [
                                 PopupMenuItem(
                                   value: 'hide',
-                                  child: Text('从消息列表移除'),
+                                  child: Text(
+                                    '从消息列表移除',
+                                    style: _menuTextStyle,
+                                  ),
                                 ),
                               ],
                             ),
@@ -6023,7 +6143,7 @@ class _ChatPageState extends State<ChatPage> {
     ).whenComplete(query.dispose);
   }
 
-  /// 右侧聊天对象：选中时左侧色条 + 背景高亮 + 勾选
+  /// 右侧聊天对象：选中用淡绿底（不再用深绿色块），悬停给一档更浅的底色
   Widget _chatTargetTile({
     required BuildContext context,
     required bool selected,
@@ -6034,14 +6154,19 @@ class _ChatPageState extends State<ChatPage> {
     required VoidCallback onTap,
     Widget? trailing,
   }) {
-    final scheme = Theme.of(context).colorScheme;
+    // 选中：淡绿；悬停：极浅灰；选中后再悬停：淡绿压深一点点
+    const selectedColor = Color(0xFFE8F6EE);
+    const selectedHoverColor = Color(0xFFDCF0E5);
+    const hoverColor = Color(0xFFF1F2F4);
 
     return Material(
-      color: selected ? scheme.primaryContainer : Colors.transparent,
+      color: selected ? selectedColor : Colors.transparent,
       child: InkWell(
         onTap: onTap,
+        hoverColor: selected ? selectedHoverColor : hoverColor,
+        splashColor: selected ? selectedHoverColor : hoverColor,
         child: Container(
-          decoration: BoxDecoration(
+          decoration: const BoxDecoration(
             border: Border(
               left: BorderSide(color: Colors.transparent, width: 0),
             ),
@@ -6060,22 +6185,16 @@ class _ChatPageState extends State<ChatPage> {
                         title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: selected
-                              ? Colors.white
-                              : const Color(0xFF202124),
+                        style: const TextStyle(
+                          color: Color(0xFF202124),
                           fontSize: 14,
-                          fontWeight: selected
-                              ? FontWeight.w600
-                              : FontWeight.w500,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
                       const SizedBox(height: 2),
                       DefaultTextStyle.merge(
-                        style: TextStyle(
-                          color: selected
-                              ? Colors.white70
-                              : const Color(0xFF68717D),
+                        style: const TextStyle(
+                          color: Color(0xFF68717D),
                           fontSize: 12,
                         ),
                         child: subtitleWidget,
@@ -6101,7 +6220,11 @@ class _ChatPageState extends State<ChatPage> {
                   ),
                 ?trailing,
                 if (selected && trailing == null)
-                  Icon(Icons.check_circle, color: scheme.primary, size: 22),
+                  const Icon(
+                    Icons.check_circle,
+                    color: Color(0xFF07C160),
+                    size: 20,
+                  ),
               ],
             ),
           ),
@@ -6558,6 +6681,156 @@ class _VoiceBubbleState extends State<VoiceBubble> {
             const SizedBox(width: 8),
             Text('${widget.seconds}″'),
           ],
+        ),
+      ),
+    );
+  }
+}
+//（注：内容由AI生成）
+
+/// 微信桌面端通讯录的行：整行可点。
+/// 悬停时卡片轻轻抬起（浅阴影），选中时抬得更高、阴影更实，
+/// 一眼能看出「鼠标停在哪一行」和「当前选的是哪一行」。
+class _DesktopContactRow extends StatefulWidget {
+  const _DesktopContactRow({
+    required this.leading,
+    required this.title,
+    this.subtitle,
+    this.trailing,
+    this.selected = false,
+    this.onTap,
+  });
+
+  final Widget leading;
+  final Widget title;
+  final Widget? subtitle;
+  final Widget? trailing;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  State<_DesktopContactRow> createState() => _DesktopContactRowState();
+}
+
+class _DesktopContactRowState extends State<_DesktopContactRow> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    const radius = BorderRadius.all(Radius.circular(8));
+    // 行内容本身就是深色字，卡片统一用浅底保证可读性；
+    // 选中的卡片带一点极淡的绿，微信的选中色系，但不用实心绿块。
+    final cardColor = widget.selected
+        ? const Color(0xFFE8F6EE)
+        : Colors.white;
+    final raised = _hovered || widget.selected;
+
+    final shadows = <BoxShadow>[
+      if (raised)
+        BoxShadow(
+          color: Colors.black.withValues(
+            alpha: dark ? 0.55 : (widget.selected ? 0.22 : 0.12),
+          ),
+          blurRadius: widget.selected ? 22 : 14,
+          spreadRadius: widget.selected ? 0.5 : 0,
+          offset: Offset(0, widget.selected ? 6 : 4),
+        ),
+      if (raised)
+        BoxShadow(
+          color: Colors.black.withValues(alpha: dark ? 0.30 : 0.06),
+          blurRadius: 3,
+          offset: const Offset(0, 1),
+        ),
+    ];
+
+    return MouseRegion(
+      onEnter: (_) {
+        if (mounted) setState(() => _hovered = true);
+      },
+      onExit: (_) {
+        if (mounted) setState(() => _hovered = false);
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        curve: Curves.easeOut,
+        margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: raised ? cardColor : Colors.transparent,
+          borderRadius: radius,
+          boxShadow: shadows.isEmpty ? null : shadows,
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: radius,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: widget.onTap,
+            hoverColor: Colors.transparent,
+            highlightColor: Colors.transparent,
+            splashColor: Colors.black.withValues(alpha: dark ? 0.10 : 0.04),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+              child: Row(
+                children: [
+                  widget.leading,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        widget.title,
+                        if (widget.subtitle != null) ...[
+                          const SizedBox(height: 3),
+                          widget.subtitle!,
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (widget.trailing != null) ...[
+                    const SizedBox(width: 10),
+                    widget.trailing!,
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 分组标题（我的好友 / 新的朋友之上的小标题）。
+/// 它是标题不是列表项：不接受悬停变色、不出阴影、不闪水波纹，
+/// 但保留点击——点它仍然把通讯录切回「好友」分组。
+class _DesktopSectionHeader extends StatelessWidget {
+  const _DesktopSectionHeader({required this.text, this.onTap});
+
+  final String text;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 10, bottom: 2),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: const BorderRadius.all(Radius.circular(8)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          hoverColor: Colors.transparent,
+          highlightColor: Colors.transparent,
+          splashColor: Colors.transparent,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+            child: Text(
+              text,
+              style: const TextStyle(fontSize: 12, color: Color(0xFF999999)),
+            ),
+          ),
         ),
       ),
     );

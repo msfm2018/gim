@@ -161,6 +161,26 @@ class _DesktopWindowShellState extends State<DesktopWindowShell> {
     return content;
   }
 
+  /// 色板菜单底色 = 当前选中的标题栏颜色（半透明先垫白），和标题栏同色系。
+  Color get _paletteSurface =>
+      Color.alphaBlend(DesktopWindowTheme.backgroundColor.value, Colors.white);
+
+  /// 菜单文字 / 图标 / 对勾的颜色：按底色亮度取反色，深色系也不会深底深字。
+  Color get _paletteForeground =>
+      _paletteSurface.computeLuminance() > 0.45
+          ? const Color(0xFF202124)
+          : const Color(0xFFF2F2F2);
+
+  /// 菜单和标题栏同色，靠一条极细描边区分浮层边界。
+  ShapeBorder get _paletteShape => RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+        side: BorderSide(
+          color: _paletteSurface.computeLuminance() > 0.45
+              ? const Color(0x1A000000)
+              : const Color(0x24FFFFFF),
+        ),
+      );
+
   Widget _buildTitleBar() {
     final window = _window!;
     return Obx(() => Container(
@@ -185,7 +205,15 @@ class _DesktopWindowShellState extends State<DesktopWindowShell> {
             ),
             PopupMenuButton<Color>(
               tooltip: '标题栏颜色',
-              icon: const Icon(Icons.palette_outlined, size: 18),
+              // 菜单底色跟随当前选中的标题栏颜色，不再吃默认主题的深色底。
+              color: _paletteSurface,
+              elevation: 10,
+              shape: _paletteShape,
+              icon: Icon(
+                Icons.palette_outlined,
+                size: 18,
+                color: _paletteForeground,
+              ),
               onSelected: (color) {
                 DesktopWindowTheme.backgroundColor.value = color;
                 if (defaultTargetPlatform == TargetPlatform.windows) {
@@ -198,12 +226,34 @@ class _DesktopWindowShellState extends State<DesktopWindowShell> {
                     value: color,
                     child: Row(
                       children: [
-                        CircleAvatar(radius: 10, backgroundColor: color),
-                        const SizedBox(width: 10),
-                        Text(_colorLabel(color)),
+                        // 色块自带描边，浅色块落在浅底菜单上也不会糊成一片。
+                        Container(
+                          width: 18,
+                          height: 18,
+                          decoration: BoxDecoration(
+                            color: color,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color:
+                                  _paletteForeground.withValues(alpha: 0.28),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Text(
+                          _colorLabel(color),
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: _paletteForeground,
+                          ),
+                        ),
                         if (DesktopWindowTheme.backgroundColor.value == color) ...[
                           const Spacer(),
-                          const Icon(Icons.check, size: 16),
+                          Icon(
+                            Icons.check,
+                            size: 16,
+                            color: _paletteForeground,
+                          ),
                         ],
                       ],
                     ),
@@ -271,3 +321,4 @@ class _WindowControlButton extends StatelessWidget {
     );
   }
 }
+//（注：内容由AI生成）
