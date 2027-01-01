@@ -32,10 +32,13 @@ class ChatController {
   ChatController() {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       _pushChannel.setMethodCallHandler((call) async {
-        if (call.method == 'onIncomingCallAction' && call.arguments is Map) {
-          _handleExternalCallAction(
-            Map<String, dynamic>.from(call.arguments as Map),
-          );
+        if (call.arguments is Map) {
+          final arguments = Map<String, dynamic>.from(call.arguments as Map);
+          if (call.method == 'onIncomingCallAction') {
+            _handleExternalCallAction(arguments);
+          } else if (call.method == 'onOpenChatNotification') {
+            _handleExternalChatOpen(arguments);
+          }
         }
       });
     } else if (_isIos) {
@@ -90,6 +93,7 @@ class ChatController {
 
   Completer<bool>? _authCompleter;
   Map<String, dynamic>? _pendingExternalCallAction;
+  Map<String, dynamic>? _pendingExternalChatOpen;
 
   final AuthService _authService = AuthService();
   final AuthSessionStore _authSessionStore = AuthSessionStore.instance;
@@ -395,6 +399,35 @@ class ChatController {
       if (action != null) _handleExternalCallAction(action);
     } catch (error) {
       debugPrint('读取系统来电操作失败：$error');
+    }
+  }
+
+  void _handleExternalChatOpen(Map<String, dynamic> action) {
+    final peerId = action['peer_id']?.toString() ?? '';
+    if (peerId.isEmpty) return;
+    if (!connected.value) {
+      _pendingExternalChatOpen = action;
+      return;
+    }
+    selectFriend(peerId);
+    _pendingExternalChatOpen = null;
+    unawaited(_pushChannel.invokeMethod<void>('ackPendingChatNotification'));
+  }
+
+  Future<void> _consumePendingExternalChatOpen() async {
+    if (!_isAndroid) return;
+    final local = _pendingExternalChatOpen;
+    if (local != null) {
+      _handleExternalChatOpen(local);
+      return;
+    }
+    try {
+      final action = await _pushChannel.invokeMapMethod<String, dynamic>(
+        'consumePendingChatNotification',
+      );
+      if (action != null) _handleExternalChatOpen(action);
+    } catch (error) {
+      debugPrint('读取系统消息通知操作失败：$error');
     }
   }
 
@@ -1692,6 +1725,7 @@ class ChatController {
             unawaited(_registerApnsToken());
           }
           unawaited(_consumePendingExternalCallAction());
+          unawaited(_consumePendingExternalChatOpen());
           break;
 
         case 'error':
