@@ -69,7 +69,8 @@
     history/3,
     history_page/5,
     mark_conversation_read/6,
-    list_conversation_read_cursors/1
+    list_conversation_read_cursors/1,
+    sync_unread_counts/1
 ]).
 
 %% Mnesia 表：
@@ -2453,6 +2454,87 @@ list_conversation_read_cursors(UserId) when is_binary(UserId) ->
     end;
 list_conversation_read_cursors(_) ->
     {error, invalid_arguments}.
+
+%% Initialize account-level read cursors once, then calculate unread counts
+%% from the shared timeline. No per-message fan-out rows are created.
+sync_unread_counts(UserId) when is_binary(UserId) ->
+    case mnesia:transaction(fun() ->
+        Marker = {unread_sync_v1, UserId},
+        FirstSync = mnesia:read(schema_migrations, Marker, write) =:= [],
+        FriendRows = mnesia:index_read(friends, UserId, 3),
+        GroupRows = mnesia:index_read(group_members, UserId, 4),
+        Conversations0 =
+            [{<<"direct">>, FriendId, conversation_key(UserId, FriendId)}
+             || {friends, _Key, _User, FriendId, _At} <- FriendRows],
+        Conversations1 =
+            [{<<"private_group">>, GroupId, {private_group, GroupId}}
+             || {group_members, _Key, GroupId, _Member, _Role, _At} <- GroupRows],
+        Conversations = lists:usort(
+            [{<<"group">>, <<"__group__">>, {public_lobby}} |
+             Conversations0 ++ Conversations1]),
+        Counts = [sync_unread_conversation(UserId, Room, Id, Conv, FirstSync)
+                  || {Room, Id, Conv} <- Conversations],
+        case FirstSync of
+            true ->
+                mnesia:write({schema_migrations, Marker,
+                              erlang:system_time(millisecond)});
+            false -> ok
+        end,
+        [#{room => Room, conversation_id => Id, unread_count => Count}
+         || {Room, Id, Count} <- Counts, Count > 0]
+    end) of
+        {atomic, Counts} -> {ok, Counts};
+        {aborted, Reason} -> {error, Reason}
+    end;
+sync_unread_counts(_) ->
+    {error, invalid_arguments}.
+
+sync_unread_conversation(UserId, Room, ConversationId, Conversation, FirstSync) ->
+    CursorKey = {UserId, Room, ConversationId},
+    case mnesia:read(conversation_read_cursors, CursorKey, write) of
+        [] when FirstSync ->
+            case latest_conversation_key(Conversation) of
+                {ok, {_Conv, Timestamp, MessageId}} ->
+                    mnesia:write({conversation_read_cursors, CursorKey, UserId,
+                                  Room, ConversationId, Timestamp, MessageId,
+                                  erlang:system_time(millisecond)});
+                none -> ok
+            end,
+            {Room, ConversationId, 0};
+        [] ->
+            {Room, ConversationId, count_unread_from_start(UserId, Conversation)};
+        [{conversation_read_cursors, _Key, _User, _Room, _Id, Timestamp, MessageId, _At}] ->
+            {Room, ConversationId,
+             count_unread_after(UserId, Conversation, {Conversation, Timestamp, MessageId})}
+    end.
+
+latest_conversation_key(Conversation) ->
+    case mnesia:prev(message_timeline, {Conversation, infinity, <<>>}) of
+        {Conversation, _Timestamp, _MessageId} = Key -> {ok, Key};
+        _ -> none
+    end.
+
+count_unread_from_start(UserId, Conversation) ->
+    count_unread_next(UserId, Conversation,
+                      mnesia:next(message_timeline, {Conversation, -1, <<>>}), 0).
+
+count_unread_after(UserId, Conversation, CursorKey) ->
+    count_unread_next(UserId, Conversation,
+                      mnesia:next(message_timeline, CursorKey), 0).
+
+count_unread_next(_UserId, _Conversation, '$end_of_table', Count) ->
+    Count;
+count_unread_next(UserId, Conversation,
+                  {Conversation, _Timestamp, MessageId} = Key, Count) ->
+    NextCount = case mnesia:read(messages, MessageId, read) of
+        [{messages, MessageId, FromId, _ToId, _Content, _Timestamp}] when FromId =/= UserId ->
+            Count + 1;
+        _ -> Count
+    end,
+    count_unread_next(UserId, Conversation,
+                      mnesia:next(message_timeline, Key), NextCount);
+count_unread_next(_UserId, _Conversation, _OtherConversation, Count) ->
+    Count.
 
 %% Read newest-to-oldest from the ordered timeline. At most Limit + 1
 %% keys are visited, and the extra key determines has_more.
