@@ -36,9 +36,13 @@ class PushConnectionService : Service() {
         const val EXTRA_CALL_ID = "groupim.call.id"
         const val EXTRA_CALLER_ID = "groupim.call.caller"
         const val EXTRA_CALL_MEDIA = "groupim.call.media"
+        const val EXTRA_CHAT_PEER_ID = "groupim.chat.peer"
+        const val EXTRA_CHAT_ROOM = "groupim.chat.room"
+        const val EXTRA_CHAT_GROUP_ID = "groupim.chat.group"
 
         private const val SERVICE_CHANNEL = "groupim_push_service"
         private const val CALL_CHANNEL = "groupim_incoming_calls"
+        private const val MESSAGE_CHANNEL = "groupim_messages"
         private const val SERVICE_NOTIFICATION_ID = 7402
         private const val TAG = "GroupIM-Push"
 
@@ -190,6 +194,9 @@ class PushConnectionService : Service() {
                 reconnectDelay = 1_000L
                 startHeartbeat()
             }
+            "chat" -> {
+                showChatMessage(message)
+            }
             "call_invite" -> {
                 Log.i(TAG, "收到来电邀请，准备显示通知")
                 val callId = message.optString("call_id")
@@ -269,6 +276,56 @@ class PushConnectionService : Service() {
         authenticated = false
         socket?.close(1000, "service stopped")
         socket = null
+    }
+
+    private fun showChatMessage(message: JSONObject) {
+        if (appForeground) return
+
+        val from = message.optString("from").ifBlank { "新消息" }
+        val room = message.optString("room")
+        val groupId = message.optString("group_id")
+        val peerId = if (room == "direct") from else groupId.ifBlank {
+            message.optString("to")
+        }
+        val title = when (room) {
+            "private_group" -> "群聊消息 · $groupId"
+            "group" -> "公共群聊有新消息"
+            else -> "$from 发来消息"
+        }
+        val rawBody = message.optString("message").ifBlank { "你收到一条新消息" }
+        val body = if (rawBody.length > 120) rawBody.take(117) + "…" else rawBody
+        val messageId = message.optString("message_id")
+        val notificationId = 30_000 + ((messageId.ifBlank {
+            "${from}:${message.optLong("timestamp")}"
+        }.hashCode()) and 0x3fffffff)
+
+        val openIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(EXTRA_CHAT_PEER_ID, peerId)
+            putExtra(EXTRA_CHAT_ROOM, room)
+            putExtra(EXTRA_CHAT_GROUP_ID, groupId)
+        }
+        val contentIntent = PendingIntent.getActivity(
+            this,
+            notificationId,
+            openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = notificationBuilder(MESSAGE_CHANNEL)
+            .setSmallIcon(applicationInfo.icon)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(Notification.BigTextStyle().bigText(rawBody))
+            .setCategory(Notification.CATEGORY_MESSAGE)
+            .setPriority(Notification.PRIORITY_HIGH)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setContentIntent(contentIntent)
+            .setAutoCancel(true)
+            .build()
+        getSystemService(NotificationManager::class.java)
+            .notify(notificationId, notification)
+        Log.i(TAG, "后台聊天消息通知已显示，room=$room")
     }
 
     private fun showIncomingCall(callId: String, callerId: String, media: String) {
@@ -369,6 +426,24 @@ class PushConnectionService : Service() {
             .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
+        manager.createNotificationChannel(
+            NotificationChannel(
+                MESSAGE_CHANNEL,
+                "聊天消息",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "GroupIM 单聊和群聊新消息提醒"
+                enableVibration(true)
+                setSound(
+                    RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                )
+                lockscreenVisibility = Notification.VISIBILITY_PRIVATE
+            }
+        )
         manager.createNotificationChannel(
             NotificationChannel(
                 CALL_CHANNEL,
