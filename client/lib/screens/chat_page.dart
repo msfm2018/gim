@@ -38,6 +38,88 @@ const List<String> _weChatFontFallback = <String>[
   'WenQuanYi Micro Hei',
 ];
 
+
+/// 微信式左滑操作：先露出删除按钮，点击后才执行删除。
+class _MobileSwipeDelete extends StatefulWidget {
+  const _MobileSwipeDelete({
+    super.key,
+    required this.child,
+    required this.onDelete,
+  });
+
+  final Widget child;
+  final VoidCallback onDelete;
+
+  @override
+  State<_MobileSwipeDelete> createState() => _MobileSwipeDeleteState();
+}
+
+class _MobileSwipeDeleteState extends State<_MobileSwipeDelete> {
+  static const double _actionWidth = 76;
+  double _offset = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRect(
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: ColoredBox(
+              color: const Color(0xFFFA5151),
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: SizedBox(
+                  width: _actionWidth,
+                  child: Material(
+                    color: const Color(0xFFFA5151),
+                    child: InkWell(
+                      onTap: () {
+                        widget.onDelete();
+                        setState(() => _offset = 0);
+                      },
+                      child: const Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.delete_outline_rounded, color: Colors.white),
+                          SizedBox(height: 3),
+                          Text(
+                            '删除',
+                            style: TextStyle(color: Colors.white, fontSize: 12),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Transform.translate(
+            offset: Offset(_offset, 0),
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onHorizontalDragUpdate: (details) {
+                setState(() {
+                  _offset = (_offset + details.delta.dx)
+                      .clamp(-_actionWidth, 0.0);
+                });
+              },
+              onHorizontalDragEnd: (_) {
+                setState(() {
+                  _offset = _offset <= -_actionWidth * 0.35
+                      ? -_actionWidth
+                      : 0;
+                });
+              },
+              child: widget.child,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class ChatPage extends StatefulWidget {
   const ChatPage({super.key});
 
@@ -1485,41 +1567,9 @@ class _ChatPageState extends State<ChatPage> {
                 final title = entry['title'].toString();
                 final message = lastMessages[id];
                 final count = unread[id] ?? 0;
-                return Dismissible(
+                return _MobileSwipeDelete(
                   key: ValueKey('mobile-conversation-$id'),
-                  direction: id == groupPeerId
-                      ? DismissDirection.none
-                      : DismissDirection.endToStart,
-                  background: Container(
-                    alignment: Alignment.centerRight,
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    color: const Color(0xFFFA5151),
-                    child: const Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.delete_outline_rounded, color: Colors.white),
-                        SizedBox(height: 3),
-                        Text(
-                          '删除',
-                          style: TextStyle(color: Colors.white, fontSize: 12),
-                        ),
-                      ],
-                    ),
-                  ),
-                  confirmDismiss: (_) async {
-                    return await LayerX.confirm(
-                          '仅从你的消息列表中删除“$title”，聊天记录和好友关系都会保留。',
-                          context: context,
-                          title: '删除会话？',
-                          yesText: '删除',
-                          noText: '取消',
-                          barrierDismissible: true,
-                        ) ==
-                        true;
-                  },
-                  onDismissed: (_) {
-                    unawaited(chat.hideConversationLocally(id));
-                  },
+                  onDelete: () => unawaited(chat.deleteConversationLocally(id)),
                   child: InkWell(
                   onTap: () => _selectAndClose(() {
                     if (id == groupPeerId) {
@@ -1676,7 +1726,6 @@ class _ChatPageState extends State<ChatPage> {
                           ),
                       ],
                     ),
-                  ),
                   ),
                 );
               },
