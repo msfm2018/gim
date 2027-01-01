@@ -1536,7 +1536,6 @@ class _ChatPageState extends State<ChatPage> {
                         });
                       },
                       child: Row(
-                    child: Row(
                       children: [
                         _mobileAvatar(
                           title,
@@ -1655,6 +1654,34 @@ class _ChatPageState extends State<ChatPage> {
                                   await chat.hideConversationLocally(id);
                                 }
                               }
+                            },
+                            itemBuilder: (_) => [
+                              if (entry['exited'] != true) ...[
+                                const PopupMenuItem(
+                                  value: 'members',
+                                  child: Text('群成员与管理'),
+                                ),
+                                const PopupMenuItem(
+                                  value: 'invite',
+                                  child: Text('邀请成员'),
+                                ),
+                                const PopupMenuItem(
+                                  value: 'leave',
+                                  child: Text('退出群聊'),
+                                ),
+                              ],
+                              const PopupMenuItem(
+                                value: 'hide',
+                                child: Text('从消息列表删除'),
+                              ),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ),
+                    ),
+                  ),
+                ),
                             },
                             itemBuilder: (_) => [
                               if (entry['exited'] != true) ...[
