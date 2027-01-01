@@ -123,6 +123,35 @@ handle_msg(
         <<"ts">> => erlang:system_time(millisecond)
     }, State);
 
+handle_msg(
+    #{<<"type">> := <<"push_token_register">>,
+      <<"token_type">> := <<"apns">>,
+      <<"push_token">> := PushToken},
+    State
+) when is_binary(PushToken), byte_size(PushToken) >= 16,
+       byte_size(PushToken) =< 4096 ->
+    UserId = maps:get(user_id, State),
+    DeviceId = maps:get(device_id, State, <<"legacy_device">>),
+    case chat_db:register_push_token(UserId, DeviceId, <<"apns">>, PushToken) of
+        ok ->
+            send_json(#{<<"type">> => <<"push_token_registered">>,
+                        <<"token_type">> => <<"apns">>}, State);
+        _ ->
+            send_error(<<"APNs 设备令牌注册失败">>, State)
+    end;
+
+handle_msg(
+    #{<<"type">> := <<"push_token_unregister">>,
+      <<"token_type">> := <<"apns">>},
+    State
+) ->
+    UserId = maps:get(user_id, State),
+    DeviceId = maps:get(device_id, State, <<"legacy_device">>),
+    case chat_db:unregister_push_token(UserId, DeviceId, <<"apns">>) of
+        ok -> send_json(#{<<"type">> => <<"push_token_unregistered">>}, State);
+        _ -> send_error(<<"APNs 设备令牌注销失败">>, State)
+    end;
+
 %% ============================================================
 %% 公共群聊和私人单聊
 %% ============================================================
