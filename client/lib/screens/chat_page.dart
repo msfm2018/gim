@@ -3613,7 +3613,38 @@ class _ChatPageState extends State<ChatPage> {
                       ...friends.map((friend) {
                         final id = friend['user_id'].toString();
                         final name = (friend['nickname'] ?? id).toString();
-                        return _DesktopContactRow(
+                        return GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onSecondaryTapDown: (details) async {
+                            final action = await showMenu<String>(
+                              context: context,
+                              position: RelativeRect.fromLTRB(
+                                details.globalPosition.dx,
+                                details.globalPosition.dy,
+                                details.globalPosition.dx,
+                                details.globalPosition.dy,
+                              ),
+                              items: const [
+                                PopupMenuItem<String>(
+                                  value: 'remove',
+                                  child: Text('删除联系人'),
+                                ),
+                              ],
+                            );
+                            if (action != 'remove' || !mounted) return;
+                            final confirmed = await LayerX.confirm(
+                              '解除后，你和“$name”将不再是好友。聊天记录不会自动删除。是否继续？',
+                              context: context,
+                              title: '删除联系人？',
+                              yesText: '删除',
+                              noText: '取消',
+                              barrierDismissible: true,
+                            );
+                            if (confirmed == true) {
+                              chat.removeFriend(id);
+                            }
+                          },
+                          child: _DesktopContactRow(
                           leading: _mobileAvatar(
                             name,
                             radius: 20,
@@ -3655,6 +3686,7 @@ class _ChatPageState extends State<ChatPage> {
                             _mobileSearchQuery.value = '';
                             _mobileSearchController.clear();
                           },
+                          ),
                         );
                       }),
                     ],
