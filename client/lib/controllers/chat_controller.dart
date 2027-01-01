@@ -672,6 +672,14 @@ class ChatController {
     _ws?.sendJson({'type': 'friend_requests'});
   }
 
+  /// Remove the reciprocal friendship; chat history is not deleted here.
+  void removeFriend(String friendId) {
+    final id = friendId.trim();
+    if (id.isEmpty || !connected.value) return;
+    _ws?.sendJson({'type': 'friend_remove', 'friend_id': id});
+  }
+
+
   final Map<String, Completer<Map<String, dynamic>>> _friendSearches = {};
   Completer<void>? _friendRequestAck;
 
@@ -1789,6 +1797,14 @@ class ChatController {
           pendingRequests.removeWhere((item) => item['user_id'] == rejectedId);
           status.value = '已拒绝好友申请';
           break;
+
+        case 'friend_removed':
+          final removedId = data['user_id']?.toString() ?? '';
+          friends.removeWhere((item) => item['user_id']?.toString() == removedId);
+          onlineUsers.removeWhere((item) => item['user_id']?.toString() == removedId);
+          status.value = '已解除好友关系';
+          break;
+
 
         case 'group_list':
           exitedGroups.removeWhere((g) => (data['groups'] as List? ?? []).any((row) => row['group_id'] == g['group_id']));
