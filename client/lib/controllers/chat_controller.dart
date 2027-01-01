@@ -1563,6 +1563,41 @@ class ChatController {
     if (selectedFriend.value == id) selectGroup();
   }
 
+  /// Delete this conversation from the local device without changing friendship.
+  Future<void> deleteConversationLocally(String friendId) async {
+    final owner = username.value;
+    final id = friendId.trim();
+    if (owner.isEmpty || id.isEmpty || id == groupPeerId) return;
+
+    if (selectedFriend.value == id) selectGroup();
+    if (!hiddenConversationIds.contains(id)) {
+      hiddenConversationIds.add(id);
+    }
+    conversationIds.remove(id);
+
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setStringList(
+      'groupim.hidden_conversations.$owner',
+      hiddenConversationIds.value.toList(growable: false),
+    );
+
+    await _conversationStore.removeConversation(owner, id);
+    await _localMessages.deleteConversation(owner, id);
+
+    final lastMessages = Map<String, ChatMessage>.from(
+      conversationLastMessages.value,
+    )..remove(id);
+    conversationLastMessages.value = lastMessages;
+
+    final nextUnread = Map<String, int>.from(unread.value)..remove(id);
+    unread.value = nextUnread;
+    _saveUnreadCounts();
+
+    messages.value = messages.value.where((message) => message.peerId != id).toList();
+    await _conversationStore.saveConversationIds(owner, conversationIds.value);
+  }
+
+
   Future<void> deleteMessageLocally(ChatMessage message) async {
     final owner = username.value;
     if (owner.isEmpty || owner != _localDeletionOwner) return;
