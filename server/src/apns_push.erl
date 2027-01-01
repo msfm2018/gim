@@ -127,7 +127,10 @@ send_http2(Host, DeviceToken, Headers, Body) ->
                         {error, {apns_connection, Other}}
                 end
             after
-                catch gun:close(ConnPid)
+                try gun:close(ConnPid)
+                catch
+                    _:_ -> ok
+                end
             end;
         {error, Reason} ->
             {error, {apns_connect, Reason}}
