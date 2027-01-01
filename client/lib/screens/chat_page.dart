@@ -75,7 +75,7 @@ class _MobileSwipeDeleteState extends State<_MobileSwipeDelete> {
                     child: InkWell(
                       onTap: () {
                         widget.onDelete();
-                        setState(() => _offset = 0);
+                        _offset = 0;
                       },
                       child: const Column(
                         mainAxisAlignment: MainAxisAlignment.center,
