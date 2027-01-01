@@ -141,7 +141,7 @@ handle_msg(
         MessageId = base64:decode(EncodedId),
         Authorized = case Room of
             <<"direct">> -> chat_db:are_friends(UserId, ConversationId);
-            <<"private_group">> -> chat_db:is_group_member(ConversationId, UserId);
+            <<"private_group">> -> chat_db:is_group_member(UserId, ConversationId);
             <<"group">> -> true;
             _ -> false
         end,
