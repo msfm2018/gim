@@ -820,6 +820,7 @@ send_group_message(Content, State) ->
             %% Broadcast to active chat sessions and background push sockets.
             chat_registry:broadcast(Payload),
             _ = push_registry:broadcast_except(UserId, Payload),
+            _ = apns_push:broadcast_except(UserId, Payload),
 
             %% 给发送者确认
             send_json(#{
