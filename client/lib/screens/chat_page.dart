@@ -1485,7 +1485,42 @@ class _ChatPageState extends State<ChatPage> {
                 final title = entry['title'].toString();
                 final message = lastMessages[id];
                 final count = unread[id] ?? 0;
-                return InkWell(
+                return Dismissible(
+                  key: ValueKey('mobile-conversation-$id'),
+                  direction: id == groupPeerId
+                      ? DismissDirection.none
+                      : DismissDirection.endToStart,
+                  background: Container(
+                    alignment: Alignment.centerRight,
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    color: const Color(0xFFFA5151),
+                    child: const Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.delete_outline_rounded, color: Colors.white),
+                        SizedBox(height: 3),
+                        Text(
+                          '删除',
+                          style: TextStyle(color: Colors.white, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                  confirmDismiss: (_) async {
+                    return await LayerX.confirm(
+                          '仅从你的消息列表中删除“$title”，聊天记录和好友关系都会保留。',
+                          context: context,
+                          title: '删除会话？',
+                          yesText: '删除',
+                          noText: '取消',
+                          barrierDismissible: true,
+                        ) ==
+                        true;
+                  },
+                  onDismissed: (_) {
+                    unawaited(chat.hideConversationLocally(id));
+                  },
+                  child: InkWell(
                   onTap: () => _selectAndClose(() {
                     if (id == groupPeerId) {
                       chat.selectGroup();
@@ -1642,7 +1677,7 @@ class _ChatPageState extends State<ChatPage> {
                       ],
                     ),
                   ),
-                );
+                ),
               },
             );
           }),
