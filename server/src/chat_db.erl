@@ -67,7 +67,9 @@
     ack_public_group_delivery/4,
     ack_public_group_delivery_by_id/3,
     history/3,
-    history_page/5
+    history_page/5,
+    mark_conversation_read/6,
+    list_conversation_read_cursors/1
 ]).
 
 %% Mnesia 表：
@@ -140,6 +142,7 @@ create_tables() ->
         {push_devices, [id, user_id, device_id, token_type, push_token, updated_at]},
         {message_deliveries_v2, [id, user_id, device_id, message_id, created_at]},
         {group_message_deliveries, [id, user_id, device_id, message_id, room, conversation_id, created_at]},
+        {conversation_read_cursors, [id, user_id, room, conversation_id, timestamp, message_id, updated_at]},
         {schema_migrations, [version, applied_at]}
     ],
     lists:foreach(fun create_table/1, Tables),
@@ -151,6 +154,7 @@ create_tables() ->
          group_invites, messages, message_attachments, upload_usage,
          upload_reservations, uploaded_files, message_deliveries, user_devices, push_devices,
          message_deliveries_v2, group_message_deliveries,
+         conversation_read_cursors,
          schema_migrations, message_timeline, group_delivery_timeline,
          public_group_messages, public_group_devices, public_group_ack_gaps], 30000) of
         ok ->
@@ -492,6 +496,7 @@ ensure_indexes() ->
             {message_deliveries_v2, device_id},
             {group_message_deliveries, user_id},
             {group_message_deliveries, device_id},
+            {conversation_read_cursors, user_id},
             {public_group_ack_gaps, user_id},
             {public_group_messages, message_id}
         ]
@@ -2390,6 +2395,64 @@ history_page(UserId, FriendId, Limit, BeforeTs, BeforeId)
             {error, Reason}
     end;
 history_page(_, _, _, _, _) -> {error, invalid_arguments}.
+
+%% A read cursor belongs to the account, not to an individual device. The
+%% cursor is monotonic so an older device cannot move the read position back.
+mark_conversation_read(UserId, Room, ConversationId, Timestamp, MessageId, _DeviceId)
+        when is_binary(UserId), is_binary(Room), is_binary(ConversationId),
+             is_integer(Timestamp), Timestamp >= 0,
+             is_binary(MessageId), byte_size(MessageId) =:= 16 ->
+    Conversation = case Room of
+        <<"direct">> -> conversation_key(UserId, ConversationId);
+        <<"private_group">> -> conversation_key(UserId, ConversationId);
+        <<"group">> -> {public_lobby};
+        _ -> invalid
+    end,
+    case Conversation of
+        invalid -> {error, invalid_room};
+        _ ->
+            Key = {UserId, Room, ConversationId},
+            case mnesia:transaction(fun() ->
+                TimelineKey = {Conversation, Timestamp, MessageId},
+                case mnesia:read(message_timeline, TimelineKey, read) of
+                    [] -> mnesia:abort(message_not_found);
+                    [_] -> ok
+                end,
+                case mnesia:read(conversation_read_cursors, Key, write) of
+                    [{conversation_read_cursors, Key, UserId, Room,
+                      ConversationId, OldTs, OldId, _OldUpdated}] ->
+                        case {Timestamp, MessageId} > {OldTs, OldId} of
+                            true -> mnesia:write({conversation_read_cursors, Key,
+                                UserId, Room, ConversationId, Timestamp, MessageId,
+                                erlang:system_time(millisecond)});
+                            false -> ok
+                        end;
+                    [] ->
+                        mnesia:write({conversation_read_cursors, Key, UserId,
+                            Room, ConversationId, Timestamp, MessageId,
+                            erlang:system_time(millisecond)})
+                end
+            end) of
+                {atomic, ok} -> ok;
+                {aborted, Reason} -> {error, Reason}
+            end
+    end;
+mark_conversation_read(_, _, _, _, _, _) ->
+    {error, invalid_arguments}.
+
+list_conversation_read_cursors(UserId) when is_binary(UserId) ->
+    case mnesia:transaction(fun() ->
+        Rows = mnesia:index_read(conversation_read_cursors, UserId, 3),
+        [#{room => Room, conversation_id => ConversationId,
+           timestamp => Timestamp, message_id => base64:encode(MessageId)}
+         || {conversation_read_cursors, _Key, _UserId, Room, ConversationId,
+             Timestamp, MessageId, _UpdatedAt} <- Rows]
+    end) of
+        {atomic, Cursors} -> {ok, Cursors};
+        {aborted, Reason} -> {error, Reason}
+    end;
+list_conversation_read_cursors(_) ->
+    {error, invalid_arguments}.
 
 %% Read newest-to-oldest from the ordered timeline. At most Limit + 1
 %% keys are visited, and the extra key determines has_more.
