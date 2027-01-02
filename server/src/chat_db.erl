@@ -1009,9 +1009,11 @@ delete_direct_conversation(UserId, FriendId, RemoveFriend)
         when is_binary(UserId), is_binary(FriendId), UserId =/= FriendId,
              is_boolean(RemoveFriend) ->
     case mnesia:transaction(fun() ->
-        case mnesia:read(friends, {UserId, FriendId}, write) of
-            [] -> mnesia:abort(not_friends);
-            [_] ->
+        case {mnesia:read(friends, {UserId, FriendId}, write),
+              mnesia:read(friends, {FriendId, UserId}, write)} of
+            {[], _} -> mnesia:abort(not_friends);
+            {[_], []} -> mnesia:abort(not_friends);
+            {[_], [_]} ->
                 Conversation = conversation_key(UserId, FriendId),
                 MessageRows = mnesia:foldl(
                     fun({messages, Id, FromId, ToId, _Content, _Timestamp} = Row, Acc)
@@ -1022,7 +1024,7 @@ delete_direct_conversation(UserId, FriendId, RemoveFriend)
                     end, [], messages),
                 MessageIds = [Id || {Id, _} <- MessageRows],
                 lists:foreach(
-                    fun({Id, {messages, Id, FromId, ToId, Content, Timestamp}}) ->
+                    fun({Id, {messages, Id, _FromId, _ToId, Content, Timestamp}}) ->
                         mnesia:delete({messages, Id}),
                         mnesia:delete({message_timeline,
                                        {Conversation, Timestamp, Id}}),
@@ -1031,9 +1033,7 @@ delete_direct_conversation(UserId, FriendId, RemoveFriend)
                                 mnesia:delete({message_attachments,
                                                {FileName, Id}});
                             none -> ok
-                        end,
-                        _ = FromId,
-                        _ = ToId
+                        end
                     end, MessageRows),
                 delete_direct_delivery_rows(message_deliveries, MessageIds),
                 delete_direct_delivery_rows(message_deliveries_v2, MessageIds),
