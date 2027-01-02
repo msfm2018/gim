@@ -812,6 +812,7 @@ class ChatController {
 
   final Map<String, Completer<Map<String, dynamic>>> _friendSearches = {};
   Completer<void>? _friendRequestAck;
+  final Map<String, Completer<void>> _pendingConversationDeletes = {};
 
   Future<Map<String, dynamic>> searchFriend(String query) async {
     final id = query.trim();
@@ -1563,6 +1564,49 @@ class ChatController {
     if (selectedFriend.value == id) selectGroup();
   }
 
+  Future<void> _requestConversationDeletion(
+    String friendId, {
+    required bool removeFriend,
+  }) async {
+    final id = friendId.trim();
+    if (id.isEmpty) throw ArgumentError('联系人 ID 不能为空');
+    if (!connected.value || _ws == null) {
+      throw StateError('尚未连接服务器，无法删除服务器聊天记录');
+    }
+    final requestId = _newCallId();
+    final pending = Completer<void>();
+    _pendingConversationDeletes[requestId] = pending;
+    _ws!.sendJson({
+      'type': removeFriend
+          ? 'friend_remove_with_history'
+          : 'conversation_delete',
+      'friend_id': id,
+      'request_id': requestId,
+    });
+    try {
+      await pending.future.timeout(const Duration(seconds: 12));
+    } finally {
+      _pendingConversationDeletes.remove(requestId);
+    }
+  }
+
+  /// Delete server history first, then clear this device's local conversation.
+  /// Friendship is preserved for the message-list swipe action.
+  Future<void> deleteConversation(String friendId) async {
+    await _requestConversationDeletion(friendId, removeFriend: false);
+    await deleteConversationLocally(friendId);
+    status.value = '聊天记录已删除';
+  }
+
+  /// Remove the friendship and shared server history in one server transaction.
+  Future<void> removeFriendAndDeleteConversation(String friendId) async {
+    await _requestConversationDeletion(friendId, removeFriend: true);
+    await deleteConversationLocally(friendId);
+    friends.removeWhere((item) => item['user_id']?.toString() == friendId);
+    onlineUsers.removeWhere((item) => item['user_id']?.toString() == friendId);
+    status.value = '已移除联系人并删除聊天记录';
+  }
+
   /// Delete this conversation from the local device without changing friendship.
   Future<void> deleteConversationLocally(String friendId) async {
     final owner = username.value;
@@ -1777,6 +1821,10 @@ class ChatController {
       switch (data['type']) {
         case 'rtc_ice_config':
           final requestId = data['request_id']?.toString() ?? '';
+          final deletion = _pendingConversationDeletes[requestId];
+          if (deletion != null && !deletion.isCompleted) {
+            deletion.completeError(Exception(data['msg']?.toString() ?? '删除聊天记录失败'));
+          }
           final pending = _pendingIceConfigRequests[requestId];
           final servers = data['ice_servers'];
           debugPrint('[TURN] 收到配置响应，requestId=$requestId，matched=${pending != null}，serverCount=${servers is List ? servers.length : 0}');
@@ -2092,7 +2140,16 @@ class ChatController {
           status.value = '已拒绝好友申请';
           break;
 
+        case 'conversation_deleted':
+          final requestId = data['request_id']?.toString() ?? '';
+          final deletion = _pendingConversationDeletes[requestId];
+          if (deletion != null && !deletion.isCompleted) deletion.complete();
+          break;
+
         case 'friend_removed':
+          final requestId = data['request_id']?.toString() ?? '';
+          final deletion = _pendingConversationDeletes[requestId];
+          if (deletion != null && !deletion.isCompleted) deletion.complete();
           final removedId = data['user_id']?.toString() ?? '';
           friends.removeWhere((item) => item['user_id']?.toString() == removedId);
           onlineUsers.removeWhere((item) => item['user_id']?.toString() == removedId);
