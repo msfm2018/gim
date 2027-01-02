@@ -123,6 +123,22 @@ class MobileContactProfilePage extends StatelessWidget {
                 icon: const Icon(Icons.videocam_outlined),
                 label: const Text('视频通话'),
               ),
+              const SizedBox(height: 28),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: scheme.error,
+                  side: BorderSide(color: scheme.error),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+                onPressed: () async {
+                  await chat.removeFriendAndDeleteConversation(id);
+                  if (chat.status.value == '已移除联系人并删除聊天记录') {
+                    rxr.back<void>();
+                  }
+                },
+                icon: const Icon(Icons.person_remove_outlined),
+                label: const Text('移除联系人并删除聊天记录'),
+              ),
             ],
           ),
         );
