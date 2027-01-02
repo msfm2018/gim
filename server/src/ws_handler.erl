@@ -424,9 +424,13 @@ handle_msg(
                         <<"friend_id">> => FriendId,
                         <<"request_id">> => RequestId}, State);
         {error, not_friends} ->
-            send_error(<<"该联系人已不是好友，无法删除会话">>, State);
+            send_json(#{<<"type">> => <<"error">>,
+                        <<"request_id">> => RequestId,
+                        <<"msg">> => <<"该联系人已不是好友，无法删除会话">>}, State);
         _ ->
-            send_error(<<"服务器聊天记录删除失败">>, State)
+            send_json(#{<<"type">> => <<"error">>,
+                        <<"request_id">> => RequestId,
+                        <<"msg">> => <<"服务器聊天记录删除失败">>}, State)
     end;
 
 %% Remove the friend and delete the shared direct-message history atomically.
@@ -449,9 +453,13 @@ handle_msg(
                         <<"user_id">> => FriendId,
                         <<"request_id">> => RequestId}, State);
         {error, not_friends} ->
-            send_error(<<"该联系人已不是好友">>, State);
+            send_json(#{<<"type">> => <<"error">>,
+                        <<"request_id">> => RequestId,
+                        <<"msg">> => <<"该联系人已不是好友">>}, State);
         _ ->
-            send_error(<<"移除好友并删除聊天记录失败">>, State)
+            send_json(#{<<"type">> => <<"error">>,
+                        <<"request_id">> => RequestId,
+                        <<"msg">> => <<"移除好友并删除聊天记录失败">>}, State)
     end;
 
 handle_msg(
