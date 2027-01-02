@@ -409,6 +409,51 @@ handle_msg(
         _ -> send_error(<<"好友申请不存在或已处理">>, State)
     end;
 
+%% Delete only the current user's direct conversation; friendship remains.
+handle_msg(
+    #{<<"type">> := <<"conversation_delete">>,
+      <<"friend_id">> := FriendId,
+      <<"request_id">> := RequestId},
+    State
+) when is_binary(FriendId), byte_size(FriendId) > 0,
+       is_binary(RequestId), byte_size(RequestId) > 0 ->
+    UserId = maps:get(user_id, State),
+    case chat_db:delete_direct_conversation(UserId, FriendId, false) of
+        ok ->
+            send_json(#{<<"type">> => <<"conversation_deleted">>,
+                        <<"friend_id">> => FriendId,
+                        <<"request_id">> => RequestId}, State);
+        {error, not_friends} ->
+            send_error(<<"该联系人已不是好友，无法删除会话">>, State);
+        _ ->
+            send_error(<<"服务器聊天记录删除失败">>, State)
+    end;
+
+%% Remove the friend and delete the shared direct-message history atomically.
+handle_msg(
+    #{<<"type">> := <<"friend_remove_with_history">>,
+      <<"friend_id">> := FriendId,
+      <<"request_id">> := RequestId},
+    State
+) when is_binary(FriendId), byte_size(FriendId) > 0,
+       is_binary(RequestId), byte_size(RequestId) > 0 ->
+    UserId = maps:get(user_id, State),
+    case chat_db:delete_direct_conversation(UserId, FriendId, true) of
+        ok ->
+            _ = chat_registry:send_to(FriendId, #{
+                <<"type">> => <<"friend_removed">>,
+                <<"user_id">> => UserId
+            }),
+            _ = chat_registry:send_to(FriendId, friend_list_payload(FriendId)),
+            send_json(#{<<"type">> => <<"friend_removed">>,
+                        <<"user_id">> => FriendId,
+                        <<"request_id">> => RequestId}, State);
+        {error, not_friends} ->
+            send_error(<<"该联系人已不是好友">>, State);
+        _ ->
+            send_error(<<"移除好友并删除聊天记录失败">>, State)
+    end;
+
 handle_msg(
     #{<<"type">> := <<"friend_remove">>, <<"friend_id">> := FriendId},
     State
