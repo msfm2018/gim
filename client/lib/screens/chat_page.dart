@@ -1593,7 +1593,7 @@ class _ChatPageState extends State<ChatPage> {
                 return _MobileSwipeDelete(
                   key: ValueKey('mobile-conversation-$id'),
                   enabled: id != groupPeerId,
-                  onDelete: () => unawaited(chat.deleteConversationLocally(id)),
+                  onDelete: () => unawaited(chat.deleteConversation(id)),
                   child: InkWell(
                   onTap: () => _selectAndClose(() {
                     if (id == groupPeerId) {
