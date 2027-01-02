@@ -3207,6 +3207,26 @@ class _ChatPageState extends State<ChatPage> {
                 // 下：工具栏
                 Row(
                   children: [
+                    if (!isWide)
+                      IconButton(
+                        tooltip: voiceMode.value ? '切换为文字输入' : '切换为语音输入',
+                        onPressed: () => voiceMode.value = !voiceMode.value,
+                        style: IconButton.styleFrom(
+                          shape: CircleBorder(
+                            side: BorderSide(color: theme.colorScheme.outline),
+                          ),
+                          fixedSize: const Size(40, 40),
+                          padding: EdgeInsets.zero,
+                          foregroundColor: theme.colorScheme.onSurface,
+                          visualDensity: VisualDensity.standard,
+                        ),
+                        icon: Icon(
+                          voiceMode.value
+                              ? Icons.keyboard_alt_outlined
+                              : Icons.volume_up_rounded,
+                          size: 22,
+                        ),
+                      ),
                     _toolButton(
                       Icons.attach_file_rounded,
                       '发送附件',
@@ -3235,13 +3255,14 @@ class _ChatPageState extends State<ChatPage> {
                             )
                           : const SizedBox.shrink(),
                     ),
-                    _toolButton(
-                      voiceMode.value
-                          ? Icons.keyboard_alt_outlined
-                          : Icons.mic_none,
-                      voiceMode.value ? '切换为文字输入' : '发送语音',
-                      () => voiceMode.value = !voiceMode.value,
-                    ),
+                    if (isWide)
+                      _toolButton(
+                        voiceMode.value
+                            ? Icons.keyboard_alt_outlined
+                            : Icons.volume_up_rounded,
+                        voiceMode.value ? '切换为文字输入' : '切换为语音输入',
+                        () => voiceMode.value = !voiceMode.value,
+                      ),
                     if (!voiceMode.value) ...[
                       const SizedBox(width: 6),
                       FilledButton(
