@@ -1593,18 +1593,26 @@ class ChatController {
   /// Delete server history first, then clear this device's local conversation.
   /// Friendship is preserved for the message-list swipe action.
   Future<void> deleteConversation(String friendId) async {
-    await _requestConversationDeletion(friendId, removeFriend: false);
-    await deleteConversationLocally(friendId);
-    status.value = '聊天记录已删除';
+    try {
+      await _requestConversationDeletion(friendId, removeFriend: false);
+      await deleteConversationLocally(friendId);
+      status.value = '聊天记录已删除';
+    } catch (error) {
+      status.value = '删除聊天记录失败：$error';
+    }
   }
 
   /// Remove the friendship and shared server history in one server transaction.
   Future<void> removeFriendAndDeleteConversation(String friendId) async {
-    await _requestConversationDeletion(friendId, removeFriend: true);
-    await deleteConversationLocally(friendId);
-    friends.removeWhere((item) => item['user_id']?.toString() == friendId);
-    onlineUsers.removeWhere((item) => item['user_id']?.toString() == friendId);
-    status.value = '已移除联系人并删除聊天记录';
+    try {
+      await _requestConversationDeletion(friendId, removeFriend: true);
+      await deleteConversationLocally(friendId);
+      friends.removeWhere((item) => item['user_id']?.toString() == friendId);
+      onlineUsers.removeWhere((item) => item['user_id']?.toString() == friendId);
+      status.value = '已移除联系人并删除聊天记录';
+    } catch (error) {
+      status.value = '移除联系人失败：$error';
+    }
   }
 
   /// Delete this conversation from the local device without changing friendship.
