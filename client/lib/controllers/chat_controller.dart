@@ -1829,10 +1829,6 @@ class ChatController {
       switch (data['type']) {
         case 'rtc_ice_config':
           final requestId = data['request_id']?.toString() ?? '';
-          final deletion = _pendingConversationDeletes[requestId];
-          if (deletion != null && !deletion.isCompleted) {
-            deletion.completeError(Exception(data['msg']?.toString() ?? '删除聊天记录失败'));
-          }
           final pending = _pendingIceConfigRequests[requestId];
           final servers = data['ice_servers'];
           debugPrint('[TURN] 收到配置响应，requestId=$requestId，matched=${pending != null}，serverCount=${servers is List ? servers.length : 0}');
@@ -2438,6 +2434,10 @@ class ChatController {
             friendAck.completeError(Exception(data['msg']?.toString() ?? '发送失败'));
           }
           final requestId = data['request_id']?.toString() ?? '';
+          final deletion = _pendingConversationDeletes[requestId];
+          if (deletion != null && !deletion.isCompleted) {
+            deletion.completeError(Exception(data['msg']?.toString() ?? '删除聊天记录失败'));
+          }
           final pending = _pendingIceConfigRequests[requestId];
           if (requestId.isNotEmpty) {
             debugPrint('[TURN] 收到服务端 error，requestId=$requestId，matched=${pending != null}，message=${data['msg']}');
