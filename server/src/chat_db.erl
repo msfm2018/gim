@@ -20,6 +20,7 @@
     reject_friend_request/2,
     pending_friend_requests/1,
     remove_friend/2,
+    delete_direct_conversation/3,
     can_access_attachment/2,
     can_access_avatar/2,
     begin_upload/2,
@@ -1000,6 +1001,88 @@ remove_friend(UserId, FriendId)
     end;
 remove_friend(_, _) ->
     {error, invalid_user_id}.
+
+%% Delete the shared server-side direct-message history for two friends.
+%% Group conversations are excluded by matching the exact direct-conversation
+%% key. The caller chooses whether the reciprocal friendship is also removed.
+delete_direct_conversation(UserId, FriendId, RemoveFriend)
+        when is_binary(UserId), is_binary(FriendId), UserId =/= FriendId,
+             is_boolean(RemoveFriend) ->
+    case mnesia:transaction(fun() ->
+        case mnesia:read(friends, {UserId, FriendId}, write) of
+            [] -> mnesia:abort(not_friends);
+            [_] ->
+                Conversation = conversation_key(UserId, FriendId),
+                MessageRows = mnesia:foldl(
+                    fun({messages, Id, FromId, ToId, _Content, _Timestamp} = Row, Acc)
+                            when (FromId =:= UserId andalso ToId =:= FriendId)
+                              orelse (FromId =:= FriendId andalso ToId =:= UserId) ->
+                            [{Id, Row} | Acc];
+                       (_, Acc) -> Acc
+                    end, [], messages),
+                MessageIds = [Id || {Id, _} <- MessageRows],
+                lists:foreach(
+                    fun({Id, {messages, Id, FromId, ToId, Content, Timestamp}}) ->
+                        mnesia:delete({messages, Id}),
+                        mnesia:delete({message_timeline,
+                                       {Conversation, Timestamp, Id}}),
+                        case extract_attachment_filename(Content) of
+                            {ok, FileName} ->
+                                mnesia:delete({message_attachments,
+                                               {FileName, Id}});
+                            none -> ok
+                        end,
+                        _ = FromId,
+                        _ = ToId
+                    end, MessageRows),
+                delete_direct_delivery_rows(message_deliveries, MessageIds),
+                delete_direct_delivery_rows(message_deliveries_v2, MessageIds),
+                delete_direct_read_cursors(UserId, FriendId),
+                case RemoveFriend of
+                    true ->
+                        mnesia:delete({friends, {UserId, FriendId}}),
+                        mnesia:delete({friends, {FriendId, UserId}});
+                    false -> ok
+                end,
+                ok
+        end
+    end) of
+        {atomic, ok} -> ok;
+        {aborted, Reason} -> {error, Reason}
+    end;
+delete_direct_conversation(_, _, _) ->
+    {error, invalid_user_id}.
+
+delete_direct_delivery_rows(Table, MessageIds) ->
+    IdSet = maps:from_list([{Id, true} || Id <- MessageIds]),
+    Rows = mnesia:foldl(
+        fun(Row, Acc) ->
+            MessageId = case Table of
+                message_deliveries -> element(4, Row);
+                message_deliveries_v2 -> element(5, Row)
+            end,
+            case maps:is_key(MessageId, IdSet) of
+                true -> [Row | Acc];
+                false -> Acc
+            end
+        end, [], Table),
+    lists:foreach(
+        fun(Row) -> mnesia:delete({Table, element(2, Row)}) end,
+        Rows).
+
+delete_direct_read_cursors(UserId, FriendId) ->
+    Rows = mnesia:foldl(
+        fun({conversation_read_cursors, _Key, Owner, <<"direct">>, Peer,
+             _Timestamp, _MessageId, _UpdatedAt} = Row, Acc)
+                when (Owner =:= UserId andalso Peer =:= FriendId)
+                  orelse (Owner =:= FriendId andalso Peer =:= UserId) ->
+                [Row | Acc];
+           (_, Acc) -> Acc
+        end, [], conversation_read_cursors),
+    lists:foreach(
+        fun(Row) ->
+            mnesia:delete({conversation_read_cursors, element(2, Row)})
+        end, Rows).
 
 %% ============================================================
 %% Private groups: owner/admin/member authorization
